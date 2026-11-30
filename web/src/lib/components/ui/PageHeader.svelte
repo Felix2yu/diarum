@@ -161,8 +161,9 @@
         <img src="/logo.png" alt="吾身" class="h-7 w-7" />
         <span
           class="hidden text-lg font-semibold text-foreground transition-colors hover:text-primary sm:inline"
-          >吾身</span
         >
+          吾身
+        </span>
       </a>
     </div>
 
@@ -221,13 +222,14 @@
           stroke="currentColor"
           viewBox="0 0 24 24"
           aria-hidden="true"
-          ><path
+        >
+          <path
             stroke-linecap="round"
             stroke-linejoin="round"
             stroke-width="2"
             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-          /></svg
-        >
+          />
+        </svg>
       </button>
 
       <!-- 移动端"更多"按钮：sm 断点以下显示，收纳其余 5 个导航项到抽屉 -->

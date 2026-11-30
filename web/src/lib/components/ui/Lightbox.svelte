@@ -182,7 +182,13 @@
     }
     const touch = event.touches[0];
     if (!touch) return;
-    touchStart = { x: touch.clientX, y: touch.clientY, at: Date.now(), tx: translateX, ty: translateY };
+    touchStart = {
+      x: touch.clientX,
+      y: touch.clientY,
+      at: Date.now(),
+      tx: translateX,
+      ty: translateY
+    };
   }
 
   function handleTouchMove(event: TouchEvent) {
@@ -238,7 +244,11 @@
     const elapsed = Date.now() - start.at;
     if (scale > MIN_SCALE) return;
 
-    if (Math.abs(deltaX) > SWIPE_THRESHOLD && Math.abs(deltaX) > Math.abs(deltaY) && elapsed < 800) {
+    if (
+      Math.abs(deltaX) > SWIPE_THRESHOLD &&
+      Math.abs(deltaX) > Math.abs(deltaY) &&
+      elapsed < 800
+    ) {
       animate(false);
       swipeOffset = 0;
       if (deltaX < 0) {
@@ -283,7 +293,8 @@
         src={$lightbox.images[$lightbox.index]?.src}
         alt={imageLabel($lightbox.index)}
         class="max-h-[86vh] max-w-[92vw] rounded-lg object-contain shadow-2xl select-none"
-        style="transform: translate3d({swipeOffset + translateX}px, {translateY}px, 0) scale({scale});
+        style="transform: translate3d({swipeOffset +
+          translateX}px, {translateY}px, 0) scale({scale});
                transition: {animating ? `transform ${ANIMATION_MS}ms ease-out` : 'none'};
                touch-action: none;
                cursor: {scale > MIN_SCALE ? (dragging ? 'grabbing' : 'grab') : 'zoom-in'};"
@@ -394,7 +405,12 @@
         onclick={() => zoomBy(1.25)}
       >
         <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 5v14M5 12h14" />
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M12 5v14M5 12h14"
+          />
         </svg>
       </button>
     </div>

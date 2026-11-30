@@ -66,7 +66,10 @@
 
   // 只取 totalItems（perPage=1），用于 tab 角标；与当前列表分页互不影响
   async function refreshCounts() {
-    const [trash, unreferenced] = await Promise.all([getTrashMedia(1, 1), getUnreferencedMedia(1, 1)]);
+    const [trash, unreferenced] = await Promise.all([
+      getTrashMedia(1, 1),
+      getUnreferencedMedia(1, 1)
+    ]);
     trashTotal = trash.totalItems;
     unreferencedTotal = unreferenced.totalItems;
   }

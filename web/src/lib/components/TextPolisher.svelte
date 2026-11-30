@@ -114,8 +114,10 @@
           <div>
             <label
               class="mb-1.5 block text-xs font-medium text-foreground/80"
-              for="customPromptInput">自定义提示词（system prompt）</label
+              for="customPromptInput"
             >
+              自定义提示词（system prompt）
+            </label>
             <textarea
               id="customPromptInput"
               bind:value={customPrompt}

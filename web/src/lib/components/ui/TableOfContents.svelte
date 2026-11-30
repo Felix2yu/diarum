@@ -135,9 +135,9 @@
                 ? 'bg-muted/50 text-foreground'
                 : 'text-muted-foreground'}"
             >
-              <span class="font-medium text-foreground"
-                >{suggestion.slice(0, tagInputValue.trim().length)}</span
-              ><span>{suggestion.slice(tagInputValue.trim().length)}</span>
+              <span class="font-medium text-foreground">
+                {suggestion.slice(0, tagInputValue.trim().length)}
+              </span><span>{suggestion.slice(tagInputValue.trim().length)}</span>
             </button>
           {/each}
         </div>

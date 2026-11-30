@@ -253,9 +253,9 @@
             {#if result.scenarios && result.scenarios.length > 0}
               <div class="mb-2 flex flex-wrap gap-1">
                 {#each result.scenarios as scenario (scenario)}
-                  <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary"
-                    >{scenario}</span
-                  >
+                  <span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] text-primary">
+                    {scenario}
+                  </span>
                 {/each}
               </div>
             {/if}

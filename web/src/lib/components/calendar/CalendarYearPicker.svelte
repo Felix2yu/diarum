@@ -184,29 +184,37 @@
         class={pickerMode === 'month'
           ? 'year-picker-tab year-picker-tab--active'
           : 'year-picker-tab'}
-        onclick={() => (pickerMode = 'month')}>月份</button
+        onclick={() => (pickerMode = 'month')}
       >
+        月份
+      </button>
       <button
         type="button"
         class={pickerMode === 'week'
           ? 'year-picker-tab year-picker-tab--active'
           : 'year-picker-tab'}
-        onclick={() => (pickerMode = 'week')}>周报</button
+        onclick={() => (pickerMode = 'week')}
       >
+        周报
+      </button>
       <button
         type="button"
         class={pickerMode === 'monthReport'
           ? 'year-picker-tab year-picker-tab--active'
           : 'year-picker-tab'}
-        onclick={() => (pickerMode = 'monthReport')}>月报</button
+        onclick={() => (pickerMode = 'monthReport')}
       >
+        月报
+      </button>
       <button
         type="button"
         class={pickerMode === 'yearReport'
           ? 'year-picker-tab year-picker-tab--active'
           : 'year-picker-tab'}
-        onclick={() => (pickerMode = 'yearReport')}>年报</button
+        onclick={() => (pickerMode = 'yearReport')}
       >
+        年报
+      </button>
     </div>
 
     <!-- 月份网格（跳转日历 / 选择月报） -->

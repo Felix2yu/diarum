@@ -384,8 +384,10 @@
               href="https://github.com/NateScarlet/holiday-cn"
               target="_blank"
               rel="noopener noreferrer"
-              class="font-mono text-primary hover:underline">NateScarlet/holiday-cn</a
+              class="font-mono text-primary hover:underline"
             >
+              NateScarlet/holiday-cn
+            </a>
             下载年度 JSON 文件后在此上传，支持一次选择多个年份。
           </p>
         </div>
@@ -559,8 +561,10 @@
                 href={paper}
                 target="_blank"
                 rel="noopener noreferrer"
-                class="break-all text-primary hover:underline">通知 {idx + 1}</a
+                class="break-all text-primary hover:underline"
               >
+                通知 {idx + 1}
+              </a>
               <!-- eslint-enable svelte/no-navigation-without-resolve -->
             {/each}
           </div>
