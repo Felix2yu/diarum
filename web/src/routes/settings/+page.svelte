@@ -1571,9 +1571,9 @@
                 </div>
 
                 <div class="border-b border-border/50 py-4">
-                  <label for="memos-base-url" class="mb-2 block font-medium text-foreground"
-                    >Memos 基础 URL</label
-                  >
+                  <label for="memos-base-url" class="mb-2 block font-medium text-foreground">
+                    Memos 基础 URL
+                  </label>
                   <input
                     id="memos-base-url"
                     type="url"
@@ -1716,8 +1716,10 @@
                     <div class="rounded-lg bg-muted/30 p-4">
                       <label
                         for="weather-default-city"
-                        class="mb-2 block text-sm font-medium text-foreground">默认城市</label
+                        class="mb-2 block text-sm font-medium text-foreground"
                       >
+                        默认城市
+                      </label>
                       <input
                         id="weather-default-city"
                         type="text"
@@ -1757,8 +1759,10 @@
                       <div class="rounded-lg bg-muted/30 p-4">
                         <label
                           for="weather-auto-fetch-time"
-                          class="mb-2 block text-sm font-medium text-foreground">自动获取时间</label
+                          class="mb-2 block text-sm font-medium text-foreground"
                         >
+                          自动获取时间
+                        </label>
                         <input
                           id="weather-auto-fetch-time"
                           type="time"
@@ -1833,9 +1837,9 @@
                         bind:group={backfillMode}
                         class="h-4 w-4 border-muted-foreground text-primary focus:ring-primary"
                       />
-                      <label for="backfill-mode-content" class="text-xs text-muted-foreground"
-                        >补全所有有内容的日记</label
-                      >
+                      <label for="backfill-mode-content" class="text-xs text-muted-foreground">
+                        补全所有有内容的日记
+                      </label>
                     </div>
                     <div class="flex items-center gap-2">
                       <input
@@ -1846,16 +1850,18 @@
                         bind:group={backfillMode}
                         class="h-4 w-4 border-muted-foreground text-primary focus:ring-primary"
                       />
-                      <label for="backfill-mode-range" class="text-xs text-muted-foreground"
-                        >补全指定日期至今的所有日记</label
-                      >
+                      <label for="backfill-mode-range" class="text-xs text-muted-foreground">
+                        补全指定日期至今的所有日记
+                      </label>
                     </div>
                     {#if backfillMode === 'range'}
                       <div class="ml-6">
                         <label
                           for="backfill-start-date"
-                          class="mb-1 block text-xs text-muted-foreground">起始日期 *</label
+                          class="mb-1 block text-xs text-muted-foreground"
                         >
+                          起始日期 *
+                        </label>
                         <input
                           id="backfill-start-date"
                           type="date"
@@ -2013,8 +2019,10 @@
                   <div>
                     <label
                       class="mb-2 block text-sm font-medium text-foreground"
-                      for="version-retention-days">日记版本保留天数</label
+                      for="version-retention-days"
                     >
+                      日记版本保留天数
+                    </label>
                     <p class="mb-3 text-xs text-muted-foreground">
                       每次进入编辑框保存时自动记录编辑前的内容，超过保留天数的版本会被自动删除
                     </p>
@@ -2210,8 +2218,10 @@
                     <div class="rounded-lg bg-muted/30 p-4">
                       <label
                         for="reminder-time"
-                        class="mb-2 block text-sm font-medium text-foreground">每日提醒时间</label
+                        class="mb-2 block text-sm font-medium text-foreground"
                       >
+                        每日提醒时间
+                      </label>
                       <input
                         id="reminder-time"
                         type="time"
@@ -2227,8 +2237,10 @@
                     <div class="rounded-lg bg-muted/30 p-4">
                       <label
                         for="reminder-message"
-                        class="mb-2 block text-sm font-medium text-foreground">提醒文案</label
+                        class="mb-2 block text-sm font-medium text-foreground"
                       >
+                        提醒文案
+                      </label>
                       <input
                         id="reminder-message"
                         type="text"
@@ -2296,9 +2308,9 @@
 
                 <!-- API Key -->
                 <div class="border-b border-border/50 py-4">
-                  <label for="ai-api-key" class="mb-2 block font-medium text-foreground"
-                    >API 密钥</label
-                  >
+                  <label for="ai-api-key" class="mb-2 block font-medium text-foreground">
+                    API 密钥
+                  </label>
                   <input
                     id="ai-api-key"
                     type="password"
@@ -2313,9 +2325,9 @@
 
                 <!-- Base URL -->
                 <div class="border-b border-border/50 py-4">
-                  <label for="ai-base-url" class="mb-2 block font-medium text-foreground"
-                    >API Base URL</label
-                  >
+                  <label for="ai-base-url" class="mb-2 block font-medium text-foreground">
+                    API Base URL
+                  </label>
                   <input
                     id="ai-base-url"
                     type="text"
@@ -2336,9 +2348,9 @@
 
                 <!-- 聊天模型 -->
                 <div class="border-b border-border/50 py-4">
-                  <label for="ai-chat-model" class="mb-2 block font-medium text-foreground"
-                    >聊天模型</label
-                  >
+                  <label for="ai-chat-model" class="mb-2 block font-medium text-foreground">
+                    聊天模型
+                  </label>
                   <div class="flex items-center gap-2">
                     <div class="relative flex-1">
                       <select
@@ -2394,9 +2406,9 @@
 
                 <!-- 嵌入模型 -->
                 <div class="border-b border-border/50 py-4">
-                  <label for="ai-embedding-model" class="mb-2 block font-medium text-foreground"
-                    >嵌入模型</label
-                  >
+                  <label for="ai-embedding-model" class="mb-2 block font-medium text-foreground">
+                    嵌入模型
+                  </label>
                   <div class="flex items-center gap-2">
                     <div class="relative flex-1">
                       <select
@@ -2491,9 +2503,9 @@
                   <div class="mb-3 font-medium text-foreground">周/月分析提示词</div>
                   <div class="mb-4">
                     <div class="mb-1.5 flex items-center justify-between">
-                      <label for="analysis-system-prompt" class="text-sm text-muted-foreground"
-                        >系统提示词 (System Prompt)</label
-                      >
+                      <label for="analysis-system-prompt" class="text-sm text-muted-foreground">
+                        系统提示词 (System Prompt)
+                      </label>
                       <button
                         type="button"
                         onclick={() => {
@@ -2519,8 +2531,9 @@
                     <label
                       for="analysis-user-prefix"
                       class="mb-1.5 block text-sm text-muted-foreground"
-                      >内容引导语 (User Prefix，可选)</label
                     >
+                      内容引导语 (User Prefix，可选)
+                    </label>
                     <textarea
                       id="analysis-user-prefix"
                       rows={3}
@@ -2606,9 +2619,9 @@
                 <div class="space-y-6">
                   <!-- 启用语音识别 -->
                   <div>
-                    <label for="speech-provider" class="mb-2 block font-medium text-foreground"
-                      >语音识别服务</label
-                    >
+                    <label for="speech-provider" class="mb-2 block font-medium text-foreground">
+                      语音识别服务
+                    </label>
                     <select
                       id="speech-provider"
                       bind:value={aiSettings.speech_provider}
@@ -2624,9 +2637,9 @@
 
                   <div class="grid gap-4 md:grid-cols-2">
                     <div>
-                      <label for="speech-base-url" class="mb-2 block font-medium text-foreground"
-                        >API Base URL（可选）</label
-                      >
+                      <label for="speech-base-url" class="mb-2 block font-medium text-foreground">
+                        API Base URL（可选）
+                      </label>
                       <input
                         id="speech-base-url"
                         type="text"
@@ -2636,9 +2649,9 @@
                       />
                     </div>
                     <div>
-                      <label for="speech-api-key" class="mb-2 block font-medium text-foreground"
-                        >API 密钥（可选）</label
-                      >
+                      <label for="speech-api-key" class="mb-2 block font-medium text-foreground">
+                        API 密钥（可选）
+                      </label>
                       <input
                         id="speech-api-key"
                         type="password"
@@ -2651,9 +2664,9 @@
 
                   <div class="grid gap-4 md:grid-cols-2">
                     <div>
-                      <label for="speech-model" class="mb-2 block font-medium text-foreground"
-                        >模型名称</label
-                      >
+                      <label for="speech-model" class="mb-2 block font-medium text-foreground">
+                        模型名称
+                      </label>
                       <input
                         id="speech-model"
                         type="text"
@@ -2663,9 +2676,9 @@
                       />
                     </div>
                     <div>
-                      <label for="speech-language" class="mb-2 block font-medium text-foreground"
-                        >默认语言 (ISO-639-1)</label
-                      >
+                      <label for="speech-language" class="mb-2 block font-medium text-foreground">
+                        默认语言 (ISO-639-1)
+                      </label>
                       <input
                         id="speech-language"
                         type="text"
@@ -2804,27 +2817,27 @@
                       <div class="flex flex-wrap gap-4 text-xs">
                         <div class="flex items-center gap-1.5">
                           <div class="h-2.5 w-2.5 rounded-full bg-green-500"></div>
-                          <span class="text-muted-foreground"
-                            >已索引 <span class="font-medium text-foreground"
-                              >{vectorStats.indexed_count}</span
-                            ></span
-                          >
+                          <span class="text-muted-foreground">
+                            已索引 <span class="font-medium text-foreground">
+                              {vectorStats.indexed_count}
+                            </span>
+                          </span>
                         </div>
                         <div class="flex items-center gap-1.5">
                           <div class="h-2.5 w-2.5 rounded-full bg-amber-500"></div>
-                          <span class="text-muted-foreground"
-                            >过时 <span class="font-medium text-foreground"
-                              >{vectorStats.outdated_count}</span
-                            ></span
-                          >
+                          <span class="text-muted-foreground">
+                            过时 <span class="font-medium text-foreground">
+                              {vectorStats.outdated_count}
+                            </span>
+                          </span>
                         </div>
                         <div class="flex items-center gap-1.5">
                           <div class="h-2.5 w-2.5 rounded-full bg-gray-400"></div>
-                          <span class="text-muted-foreground"
-                            >待处理 <span class="font-medium text-foreground"
-                              >{vectorStats.pending_count}</span
-                            ></span
-                          >
+                          <span class="text-muted-foreground">
+                            待处理 <span class="font-medium text-foreground">
+                              {vectorStats.pending_count}
+                            </span>
+                          </span>
                         </div>
                       </div>
 
@@ -3006,8 +3019,10 @@
                       <div>
                         <label
                           for="backup-frequency"
-                          class="mb-2 block text-sm font-medium text-foreground">备份频率</label
+                          class="mb-2 block text-sm font-medium text-foreground"
                         >
+                          备份频率
+                        </label>
                         <div class="relative">
                           <select
                             id="backup-frequency"
@@ -3040,8 +3055,10 @@
                       <div>
                         <label
                           for="backup-time"
-                          class="mb-2 block text-sm font-medium text-foreground">执行时间</label
+                          class="mb-2 block text-sm font-medium text-foreground"
                         >
+                          执行时间
+                        </label>
                         <input
                           id="backup-time"
                           type="time"
@@ -3056,8 +3073,10 @@
                         <div>
                           <label
                             for="backup-dow"
-                            class="mb-2 block text-sm font-medium text-foreground">每周几</label
+                            class="mb-2 block text-sm font-medium text-foreground"
                           >
+                            每周几
+                          </label>
                           <div class="relative">
                             <select
                               id="backup-dow"
@@ -3096,8 +3115,10 @@
                         <div>
                           <label
                             for="backup-dom"
-                            class="mb-2 block text-sm font-medium text-foreground">每月几号</label
+                            class="mb-2 block text-sm font-medium text-foreground"
                           >
+                            每月几号
+                          </label>
                           <input
                             id="backup-dom"
                             type="number"
@@ -3115,8 +3136,9 @@
                         <label
                           for="backup-retention"
                           class="mb-2 block text-sm font-medium text-foreground"
-                          >保留天数（0 = 永久）</label
                         >
+                          保留天数（0 = 永久）
+                        </label>
                         <input
                           id="backup-retention"
                           type="number"
@@ -3202,15 +3224,15 @@
                         <tbody>
                           {#each backupRecords as record (record.id ?? record.filename)}
                             <tr class="border-b border-border/30">
-                              <td class="max-w-[200px] truncate py-2 text-foreground"
-                                >{record.filename}</td
-                              >
-                              <td class="py-2 text-muted-foreground"
-                                >{formatFileSize(record.size)}</td
-                              >
-                              <td class="py-2 text-muted-foreground"
-                                >{formatDate(record.created)}</td
-                              >
+                              <td class="max-w-[200px] truncate py-2 text-foreground">
+                                {record.filename}
+                              </td>
+                              <td class="py-2 text-muted-foreground">
+                                {formatFileSize(record.size)}
+                              </td>
+                              <td class="py-2 text-muted-foreground">
+                                {formatDate(record.created)}
+                              </td>
                               <td class="py-2">
                                 <div class="flex items-center gap-2">
                                   <button
@@ -3242,9 +3264,9 @@
                         >
                           上一页
                         </button>
-                        <span class="text-xs text-muted-foreground"
-                          >{backupCurrentPage} / {backupTotalPages}</span
-                        >
+                        <span class="text-xs text-muted-foreground">
+                          {backupCurrentPage} / {backupTotalPages}
+                        </span>
                         <button
                           onclick={() => loadBackupRecords(backupCurrentPage + 1)}
                           disabled={backupCurrentPage >= backupTotalPages}
@@ -3308,9 +3330,9 @@
                 {#if imageUploadSettingsLocal.provider === 'local'}
                   <div class="space-y-4 border-b border-border/50 py-4">
                     <div>
-                      <label for="local-media-path" class="mb-2 block font-medium text-foreground"
-                        >本地存储路径</label
-                      >
+                      <label for="local-media-path" class="mb-2 block font-medium text-foreground">
+                        本地存储路径
+                      </label>
                       <input
                         id="local-media-path"
                         type="text"
@@ -3327,9 +3349,9 @@
                   <div class="space-y-4 border-b border-border/50 py-4">
                     <div class="grid gap-4 md:grid-cols-2">
                       <div>
-                        <label for="s3-bucket" class="mb-2 block font-medium text-foreground"
-                          >Bucket 名称</label
-                        >
+                        <label for="s3-bucket" class="mb-2 block font-medium text-foreground">
+                          Bucket 名称
+                        </label>
                         <input
                           id="s3-bucket"
                           type="text"
@@ -3338,9 +3360,9 @@
                         />
                       </div>
                       <div>
-                        <label for="s3-region" class="mb-2 block font-medium text-foreground"
-                          >区域</label
-                        >
+                        <label for="s3-region" class="mb-2 block font-medium text-foreground">
+                          区域
+                        </label>
                         <input
                           id="s3-region"
                           type="text"
@@ -3349,9 +3371,9 @@
                         />
                       </div>
                       <div>
-                        <label for="s3-endpoint" class="mb-2 block font-medium text-foreground"
-                          >Endpoint（可选）</label
-                        >
+                        <label for="s3-endpoint" class="mb-2 block font-medium text-foreground">
+                          Endpoint（可选）
+                        </label>
                         <input
                           id="s3-endpoint"
                           type="text"
@@ -3373,9 +3395,9 @@
                     </div>
                     <div class="grid gap-4 md:grid-cols-2">
                       <div>
-                        <label for="s3-access-key" class="mb-2 block font-medium text-foreground"
-                          >访问密钥</label
-                        >
+                        <label for="s3-access-key" class="mb-2 block font-medium text-foreground">
+                          访问密钥
+                        </label>
                         <input
                           id="s3-access-key"
                           type="text"
@@ -3384,9 +3406,9 @@
                         />
                       </div>
                       <div>
-                        <label for="s3-secret" class="mb-2 block font-medium text-foreground"
-                          >秘密访问密钥</label
-                        >
+                        <label for="s3-secret" class="mb-2 block font-medium text-foreground">
+                          秘密访问密钥
+                        </label>
                         <input
                           id="s3-secret"
                           type="password"
@@ -3403,9 +3425,9 @@
                 {:else}
                   <div class="space-y-4 border-b border-border/50 py-4">
                     <div>
-                      <label for="chevereto-domain" class="mb-2 block font-medium text-foreground"
-                        >域名</label
-                      >
+                      <label for="chevereto-domain" class="mb-2 block font-medium text-foreground">
+                        域名
+                      </label>
                       <input
                         id="chevereto-domain"
                         type="text"
@@ -3415,9 +3437,9 @@
                       />
                     </div>
                     <div>
-                      <label for="chevereto-api-key" class="mb-2 block font-medium text-foreground"
-                        >API 密钥</label
-                      >
+                      <label for="chevereto-api-key" class="mb-2 block font-medium text-foreground">
+                        API 密钥
+                      </label>
                       <input
                         id="chevereto-api-key"
                         type="password"
@@ -3427,9 +3449,12 @@
                       />
                     </div>
                     <div>
-                      <label for="chevereto-album-id" class="mb-2 block font-medium text-foreground"
-                        >相册 ID（可选）</label
+                      <label
+                        for="chevereto-album-id"
+                        class="mb-2 block font-medium text-foreground"
                       >
+                        相册 ID（可选）
+                      </label>
                       <input
                         id="chevereto-album-id"
                         type="text"
@@ -3568,8 +3593,10 @@
                       <div>
                         <label
                           for="export-date-range"
-                          class="mb-2 block text-sm font-medium text-foreground">日期范围</label
+                          class="mb-2 block text-sm font-medium text-foreground"
                         >
+                          日期范围
+                        </label>
                         <div class="relative">
                           <select
                             id="export-date-range"
@@ -3606,8 +3633,10 @@
                           <div>
                             <label
                               for="export-start-date"
-                              class="mb-1 block text-xs text-muted-foreground">开始日期</label
+                              class="mb-1 block text-xs text-muted-foreground"
                             >
+                              开始日期
+                            </label>
                             <input
                               id="export-start-date"
                               type="date"
@@ -3618,8 +3647,10 @@
                           <div>
                             <label
                               for="export-end-date"
-                              class="mb-1 block text-xs text-muted-foreground">结束日期</label
+                              class="mb-1 block text-xs text-muted-foreground"
                             >
+                              结束日期
+                            </label>
                             <input
                               id="export-end-date"
                               type="date"
@@ -3728,37 +3759,37 @@
                         <div class="flex justify-between">
                           <span>日记：</span>
                           <span>
-                            <span class="font-medium text-foreground"
-                              >{exportStats.diaries.actual_exported}</span
-                            >
-                            <span class="text-xs"
-                              >/ {exportStats.diaries.should_export} 已选择 / {exportStats.diaries
-                                .total_in_system} 总计</span
-                            >
+                            <span class="font-medium text-foreground">
+                              {exportStats.diaries.actual_exported}
+                            </span>
+                            <span class="text-xs">
+                              / {exportStats.diaries.should_export} 已选择 / {exportStats.diaries
+                                .total_in_system} 总计
+                            </span>
                           </span>
                         </div>
                         <div class="flex justify-between">
                           <span>媒体：</span>
                           <span>
-                            <span class="font-medium text-foreground"
-                              >{exportStats.media.actual_exported}</span
-                            >
-                            <span class="text-xs"
-                              >/ {exportStats.media.should_export} 已选择 / {exportStats.media
-                                .total_in_system} 总计</span
-                            >
+                            <span class="font-medium text-foreground">
+                              {exportStats.media.actual_exported}
+                            </span>
+                            <span class="text-xs">
+                              / {exportStats.media.should_export} 已选择 / {exportStats.media
+                                .total_in_system} 总计
+                            </span>
                           </span>
                         </div>
                         <div class="flex justify-between">
                           <span>对话：</span>
                           <span>
-                            <span class="font-medium text-foreground"
-                              >{exportStats.conversations.actual_exported}</span
-                            >
-                            <span class="text-xs"
-                              >/ {exportStats.conversations.should_export} 已选择 / {exportStats
-                                .conversations.total_in_system} 总计</span
-                            >
+                            <span class="font-medium text-foreground">
+                              {exportStats.conversations.actual_exported}
+                            </span>
+                            <span class="text-xs">
+                              / {exportStats.conversations.should_export} 已选择 / {exportStats
+                                .conversations.total_in_system} 总计
+                            </span>
                             <span class="text-xs">（{exportStats.messages} 条消息）</span>
                           </span>
                         </div>
@@ -3905,90 +3936,90 @@
                       <div class="space-y-1 text-muted-foreground">
                         <div>
                           日记：
-                          <span class="font-medium text-green-600"
-                            >{importStats.diaries.imported} 已导入</span
-                          >
+                          <span class="font-medium text-green-600">
+                            {importStats.diaries.imported} 已导入
+                          </span>
                           {#if importStats.diaries.skipped > 0}
-                            , <span class="font-medium text-amber-600"
-                              >{importStats.diaries.skipped} 已跳过</span
-                            >
+                            , <span class="font-medium text-amber-600">
+                              {importStats.diaries.skipped} 已跳过
+                            </span>
                           {/if}
                           {#if importStats.diaries.conflict > 0}
-                            , <span class="font-medium text-orange-500"
-                              >{importStats.diaries.conflict} 日期冲突</span
-                            >
+                            , <span class="font-medium text-orange-500">
+                              {importStats.diaries.conflict} 日期冲突
+                            </span>
                           {/if}
                           {#if importStats.diaries.failed > 0}
-                            , <span class="text-destructive font-medium"
-                              >{importStats.diaries.failed} 失败</span
-                            >
+                            , <span class="text-destructive font-medium">
+                              {importStats.diaries.failed} 失败
+                            </span>
                           {/if}
-                          <span class="text-muted-foreground"
-                            >（共 {importStats.diaries.total} 条）</span
-                          >
+                          <span class="text-muted-foreground">
+                            （共 {importStats.diaries.total} 条）
+                          </span>
                         </div>
                         <div>
                           媒体：
-                          <span class="font-medium text-green-600"
-                            >{importStats.media.imported} 已导入</span
-                          >
+                          <span class="font-medium text-green-600">
+                            {importStats.media.imported} 已导入
+                          </span>
                           {#if importStats.media.skipped > 0}
-                            , <span class="font-medium text-amber-600"
-                              >{importStats.media.skipped} 已跳过</span
-                            >
+                            , <span class="font-medium text-amber-600">
+                              {importStats.media.skipped} 已跳过
+                            </span>
                           {/if}
                           {#if importStats.media.failed > 0}
-                            , <span class="text-destructive font-medium"
-                              >{importStats.media.failed} 失败</span
-                            >
+                            , <span class="text-destructive font-medium">
+                              {importStats.media.failed} 失败
+                            </span>
                           {/if}
-                          <span class="text-muted-foreground"
-                            >（共 {importStats.media.total} 个）</span
-                          >
+                          <span class="text-muted-foreground">
+                            （共 {importStats.media.total} 个）
+                          </span>
                         </div>
                         <div>
                           AI 对话：
-                          <span class="font-medium text-green-600"
-                            >{importStats.conversations.imported} 已导入</span
-                          >
+                          <span class="font-medium text-green-600">
+                            {importStats.conversations.imported} 已导入
+                          </span>
                           {#if importStats.conversations.skipped > 0}
-                            , <span class="font-medium text-orange-500"
-                              >{importStats.conversations.skipped} 已跳过</span
-                            >
+                            , <span class="font-medium text-orange-500">
+                              {importStats.conversations.skipped} 已跳过
+                            </span>
                           {/if}
                           {#if importStats.conversations.failed > 0}
-                            , <span class="text-destructive font-medium"
-                              >{importStats.conversations.failed} 失败</span
-                            >
+                            , <span class="text-destructive font-medium">
+                              {importStats.conversations.failed} 失败
+                            </span>
                           {/if}
-                          <span class="text-muted-foreground"
-                            >（共 {importStats.conversations.total} 条）</span
-                          >
+                          <span class="text-muted-foreground">
+                            （共 {importStats.conversations.total} 条）
+                          </span>
                         </div>
                         {#if importStats.analyses}
                           <div>
                             AI 总结：
-                            <span class="font-medium text-green-600"
-                              >{importStats.analyses.imported} 已导入</span
-                            >
+                            <span class="font-medium text-green-600">
+                              {importStats.analyses.imported} 已导入
+                            </span>
                             {#if importStats.analyses.skipped > 0}
-                              , <span class="font-medium text-amber-600"
-                                >{importStats.analyses.skipped} 已跳过</span
-                              >
+                              , <span class="font-medium text-amber-600">
+                                {importStats.analyses.skipped} 已跳过
+                              </span>
                             {/if}
                             {#if importStats.analyses.conflict > 0}
-                              , <span class="font-medium text-orange-500"
-                                >{importStats.analyses.conflict} 已存在</span
-                              >
+                              , <span class="font-medium text-orange-500">
+                                {importStats.analyses.conflict} 已存在
+                              </span>
                             {/if}
                             {#if importStats.analyses.failed > 0}
-                              , <span class="text-destructive font-medium"
-                                >{importStats.analyses.failed} 失败</span
-                              >
+                              , <span class="text-destructive font-medium">
+                                {importStats.analyses.failed} 失败
+                              </span>
                             {/if}
-                            <span class="text-muted-foreground"
-                              >（共 {importStats.analyses.total} 条）</span
-                            >
+                            <span class="text-muted-foreground">
+                              （共 {importStats.analyses.total} 条）
+                            </span>
                           </div>
                         {/if}
                       </div>
@@ -4013,9 +4044,9 @@
                                 <span class="text-orange-700 dark:text-orange-300">全选</span>
                               </label>
                               {#if selectedConflicts.size > 0}
-                                <span class="text-orange-600 dark:text-orange-400"
-                                  >已选 {selectedConflicts.size} 条</span
-                                >
+                                <span class="text-orange-600 dark:text-orange-400">
+                                  已选 {selectedConflicts.size} 条
+                                </span>
                               {/if}
                               <div class="flex-1"></div>
                               <button
@@ -4034,8 +4065,8 @@
                               </button>
                               {#if resolvingBatch}
                                 <span class="flex items-center gap-1 text-muted-foreground">
-                                  <svg class="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24"
-                                    ><circle
+                                  <svg class="h-3 w-3 animate-spin" fill="none" viewBox="0 0 24 24">
+                                    <circle
                                       class="opacity-25"
                                       cx="12"
                                       cy="12"
@@ -4046,8 +4077,8 @@
                                       class="opacity-75"
                                       fill="currentColor"
                                       d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                                    ></path></svg
-                                  >
+                                    ></path>
+                                  </svg>
                                   处理中...
                                 </span>
                               {/if}
@@ -4062,13 +4093,14 @@
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"
-                                    ><path
+                                  >
+                                    <path
                                       stroke-linecap="round"
                                       stroke-linejoin="round"
                                       stroke-width="2"
                                       d="M5 13l4 4L19 7"
-                                    /></svg
-                                  >
+                                    />
+                                  </svg>
                                   <span>{detail.date}</span>
                                   <span class="text-muted-foreground">已导入</span>
                                 </div>
@@ -4079,13 +4111,14 @@
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"
-                                    ><path
+                                  >
+                                    <path
                                       stroke-linecap="round"
                                       stroke-linejoin="round"
                                       stroke-width="2"
                                       d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                    /></svg
-                                  >
+                                    />
+                                  </svg>
                                   <span>{detail.date}</span>
                                   <span class="text-muted-foreground">已跳过（保留旧版本）</span>
                                 </div>
@@ -4116,32 +4149,36 @@
                                           fill="none"
                                           stroke="currentColor"
                                           viewBox="0 0 24 24"
-                                          ><path
+                                        >
+                                          <path
                                             stroke-linecap="round"
                                             stroke-linejoin="round"
                                             stroke-width="2"
                                             d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
-                                          /></svg
-                                        >
+                                          />
+                                        </svg>
                                         <span class="font-medium">{detail.date}</span>
                                         <span class="text-muted-foreground">日期冲突</span>
                                         {#if hasContentChanged(detail.old_content, detail.new_content)}
                                           <span
                                             class="rounded bg-orange-200 px-1.5 py-0.5 text-[10px] text-orange-700 dark:bg-orange-800 dark:text-orange-300"
-                                            >内容不同</span
                                           >
+                                            内容不同
+                                          </span>
                                         {/if}
                                         {#if hasMoodChanged(detail.old_mood, detail.new_mood)}
                                           <span
                                             class="rounded bg-purple-200 px-1.5 py-0.5 text-[10px] text-purple-700 dark:bg-purple-800 dark:text-purple-300"
-                                            >心情不同</span
                                           >
+                                            心情不同
+                                          </span>
                                         {/if}
                                         {#if hasWeatherChanged(detail.old_weather, detail.new_weather)}
                                           <span
                                             class="rounded bg-blue-200 px-1.5 py-0.5 text-[10px] text-blue-700 dark:bg-blue-800 dark:text-blue-300"
-                                            >天气不同</span
                                           >
+                                            天气不同
+                                          </span>
                                         {/if}
                                       </div>
                                       <svg
@@ -4152,13 +4189,14 @@
                                         fill="none"
                                         stroke="currentColor"
                                         viewBox="0 0 24 24"
-                                        ><path
+                                      >
+                                        <path
                                           stroke-linecap="round"
                                           stroke-linejoin="round"
                                           stroke-width="2"
                                           d="M19 9l-7 7-7-7"
-                                        /></svg
-                                      >
+                                        />
+                                      </svg>
                                     </button>
                                   </div>
                                   {#if expandedConflictDate === detail.date}
@@ -4227,13 +4265,14 @@
                                                 fill="none"
                                                 stroke="currentColor"
                                                 viewBox="0 0 24 24"
-                                                ><path
+                                              >
+                                                <path
                                                   stroke-linecap="round"
                                                   stroke-linejoin="round"
                                                   stroke-width="2"
                                                   d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                                /></svg
-                                              >
+                                                />
+                                              </svg>
                                               现有版本
                                             </div>
                                             <div
@@ -4251,13 +4290,14 @@
                                                 fill="none"
                                                 stroke="currentColor"
                                                 viewBox="0 0 24 24"
-                                                ><path
+                                              >
+                                                <path
                                                   stroke-linecap="round"
                                                   stroke-linejoin="round"
                                                   stroke-width="2"
                                                   d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                                /></svg
-                                              >
+                                                />
+                                              </svg>
                                               导入版本
                                             </div>
                                             <div
@@ -4276,30 +4316,33 @@
                                               <span class="text-muted-foreground">心情：</span>
                                               <span
                                                 class="rounded bg-red-100 px-1.5 py-0.5 text-red-600 line-through dark:bg-red-950/40"
-                                                >{#if detail.old_mood}<MoodIcon
+                                              >
+                                                {#if detail.old_mood}<MoodIcon
                                                     mood={detail.old_mood}
                                                     size={14}
-                                                  />{:else}无{/if}</span
-                                              >
+                                                  />{:else}无{/if}
+                                              </span>
                                               <svg
                                                 class="h-3 w-3 text-muted-foreground"
                                                 fill="none"
                                                 stroke="currentColor"
                                                 viewBox="0 0 24 24"
-                                                ><path
+                                              >
+                                                <path
                                                   stroke-linecap="round"
                                                   stroke-linejoin="round"
                                                   stroke-width="2"
                                                   d="M13 7l5 5m0 0l-5 5m5-5H6"
-                                                /></svg
-                                              >
+                                                />
+                                              </svg>
                                               <span
                                                 class="rounded bg-green-100 px-1.5 py-0.5 text-green-600 dark:bg-green-950/40"
-                                                >{#if detail.new_mood}<MoodIcon
+                                              >
+                                                {#if detail.new_mood}<MoodIcon
                                                     mood={detail.new_mood}
                                                     size={14}
-                                                  />{:else}无{/if}</span
-                                              >
+                                                  />{:else}无{/if}
+                                              </span>
                                             </div>
                                           {/if}
                                           {#if hasWeatherChanged(detail.old_weather, detail.new_weather)}
@@ -4307,24 +4350,27 @@
                                               <span class="text-muted-foreground">天气：</span>
                                               <span
                                                 class="rounded bg-red-100 px-1.5 py-0.5 text-red-600 line-through dark:bg-red-950/40"
-                                                >{detail.old_weather || '无'}</span
                                               >
+                                                {detail.old_weather || '无'}
+                                              </span>
                                               <svg
                                                 class="h-3 w-3 text-muted-foreground"
                                                 fill="none"
                                                 stroke="currentColor"
                                                 viewBox="0 0 24 24"
-                                                ><path
+                                              >
+                                                <path
                                                   stroke-linecap="round"
                                                   stroke-linejoin="round"
                                                   stroke-width="2"
                                                   d="M13 7l5 5m0 0l-5 5m5-5H6"
-                                                /></svg
-                                              >
+                                                />
+                                              </svg>
                                               <span
                                                 class="rounded bg-green-100 px-1.5 py-0.5 text-green-600 dark:bg-green-950/40"
-                                                >{detail.new_weather || '无'}</span
                                               >
+                                                {detail.new_weather || '无'}
+                                              </span>
                                             </div>
                                           {/if}
                                         </div>
@@ -4341,13 +4387,14 @@
                                             fill="none"
                                             stroke="currentColor"
                                             viewBox="0 0 24 24"
-                                            ><path
+                                          >
+                                            <path
                                               stroke-linecap="round"
                                               stroke-linejoin="round"
                                               stroke-width="2"
                                               d="M12 9v2m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                                            /></svg
-                                          >
+                                            />
+                                          </svg>
                                           保留现有版本
                                         </button>
                                         <button
@@ -4360,13 +4407,14 @@
                                             fill="none"
                                             stroke="currentColor"
                                             viewBox="0 0 24 24"
-                                            ><path
+                                          >
+                                            <path
                                               stroke-linecap="round"
                                               stroke-linejoin="round"
                                               stroke-width="2"
                                               d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0l-4 4m4-4v12"
-                                            /></svg
-                                          >
+                                            />
+                                          </svg>
                                           替换为导入版本
                                         </button>
                                         {#if resolvingConflict}
@@ -4377,7 +4425,8 @@
                                               class="h-3 w-3 animate-spin"
                                               fill="none"
                                               viewBox="0 0 24 24"
-                                              ><circle
+                                            >
+                                              <circle
                                                 class="opacity-25"
                                                 cx="12"
                                                 cy="12"
@@ -4388,8 +4437,8 @@
                                                 class="opacity-75"
                                                 fill="currentColor"
                                                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                                              ></path></svg
-                                            >
+                                              ></path>
+                                            </svg>
                                             处理中...
                                           </div>
                                         {/if}
@@ -4404,13 +4453,14 @@
                                     fill="none"
                                     stroke="currentColor"
                                     viewBox="0 0 24 24"
-                                    ><path
+                                  >
+                                    <path
                                       stroke-linecap="round"
                                       stroke-linejoin="round"
                                       stroke-width="2"
                                       d="M6 18L18 6M6 6l12 12"
-                                    /></svg
-                                  >
+                                    />
+                                  </svg>
                                   <span>{detail.date || '（无日期）'}</span>
                                   <span class="text-muted-foreground">失败：{detail.reason}</span>
                                 </div>

@@ -692,8 +692,10 @@
                         title="天气：{weatherInfo.label}{meta?.temp_min != null &&
                         meta?.temp_max != null
                           ? ` ${Math.round(meta.temp_min)}°~${Math.round(meta.temp_max)}°`
-                          : ''}">{weatherInfo.icon}</span
+                          : ''}"
                       >
+                        {weatherInfo.icon}
+                      </span>
                     {/if}
                     {#if meta?.mood}
                       <span class="emoji-chip" title="心情：{moodToLabel(meta.mood)}">
@@ -1056,17 +1058,19 @@
                       {/if}
                     </span>
                     <div class="flex items-center gap-2 text-xs text-muted-foreground">
-                      {#if diary.mood}<span title="心情"
-                          ><MoodIcon mood={diary.mood} size={14} /></span
-                        >{/if}
+                      {#if diary.mood}<span title="心情">
+                          <MoodIcon mood={diary.mood} size={14} />
+                        </span>{/if}
                       {#if diary.weather && isWMOCode(diary.weather)}
                         {@const weatherInfo = getWeatherInfo(parseInt(diary.weather))}
                         <span
                           title="天气：{weatherInfo.label}{diary.temp_min != null &&
                           diary.temp_max != null
                             ? ` ${Math.round(diary.temp_min)}°~${Math.round(diary.temp_max)}°`
-                            : ''}">{weatherInfo.icon}</span
+                            : ''}"
                         >
+                          {weatherInfo.icon}
+                        </span>
                       {/if}
                     </div>
                   </div>

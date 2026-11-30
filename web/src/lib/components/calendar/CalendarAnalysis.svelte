@@ -398,32 +398,42 @@
         <div class="analysis-toolbar">
           <button
             class={filter === 'all' ? 'analysis-toggle analysis-toggle--active' : 'analysis-toggle'}
-            onclick={() => loadList('all')}>全部</button
+            onclick={() => loadList('all')}
           >
+            全部
+          </button>
           <button
             class={filter === 'week'
               ? 'analysis-toggle analysis-toggle--active'
               : 'analysis-toggle'}
-            onclick={() => loadList('week')}>周分析</button
+            onclick={() => loadList('week')}
           >
+            周分析
+          </button>
           <button
             class={filter === 'month'
               ? 'analysis-toggle analysis-toggle--active'
               : 'analysis-toggle'}
-            onclick={() => loadList('month')}>月分析</button
+            onclick={() => loadList('month')}
           >
+            月分析
+          </button>
           <button
             class={filter === 'year'
               ? 'analysis-toggle analysis-toggle--active'
               : 'analysis-toggle'}
-            onclick={() => loadList('year')}>年分析</button
+            onclick={() => loadList('year')}
           >
+            年分析
+          </button>
           <button
             class={filter === 'custom'
               ? 'analysis-toggle analysis-toggle--active'
               : 'analysis-toggle'}
-            onclick={() => loadList('custom')}>自定义</button
+            onclick={() => loadList('custom')}
           >
+            自定义
+          </button>
           <!-- 弱化入口：自定义分析仅供旅行等非整周/整月时间段使用 -->
           <button
             onclick={startCustomFromHistory}
@@ -481,9 +491,9 @@
                     {item.summary.slice(0, 120)}{item.summary.length > 120 ? '…' : ''}
                   </p>
                   {#if item.updated}
-                    <span class="analysis-list-date"
-                      >更新于 {item.updated.replace('T', ' ').slice(0, 19)}</span
-                    >
+                    <span class="analysis-list-date">
+                      更新于 {item.updated.replace('T', ' ').slice(0, 19)}
+                    </span>
                   {/if}
                 </li>
               {/each}
@@ -570,8 +580,9 @@
             <label
               for="cas-user-prefix"
               class="analysis-prompt-label analysis-prompt-label--indented"
-              >内容引导语（可选）</label
             >
+              内容引导语（可选）
+            </label>
             <textarea
               id="cas-user-prefix"
               rows={3}
@@ -718,9 +729,12 @@
             placeholder="留空则使用系统默认提示词"
             class="analysis-prompt-textarea"
           />
-          <label for="cas-user-prefix" class="analysis-prompt-label analysis-prompt-label--indented"
-            >内容引导语（可选）</label
+          <label
+            for="cas-user-prefix"
+            class="analysis-prompt-label analysis-prompt-label--indented"
           >
+            内容引导语（可选）
+          </label>
           <textarea
             id="cas-user-prefix"
             rows={3}

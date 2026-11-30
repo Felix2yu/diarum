@@ -921,14 +921,16 @@
               {#if isToday(date)}
                 <span
                   class="rounded-full bg-primary/15 px-1.5 py-0.5 text-[10px] font-medium text-primary"
-                  >今天</span
                 >
+                  今天
+                </span>
               {/if}
-              <span class="text-[11px] text-muted-foreground sm:hidden">周{getDayOfWeek(date)}</span
-              >
-              <span class="hidden text-[11px] text-muted-foreground sm:inline"
-                >星期{getDayOfWeek(date)}</span
-              >
+              <span class="text-[11px] text-muted-foreground sm:hidden">
+                周{getDayOfWeek(date)}
+              </span>
+              <span class="hidden text-[11px] text-muted-foreground sm:inline">
+                星期{getDayOfWeek(date)}
+              </span>
             </div>
 
             <button
@@ -952,8 +954,8 @@
         </div>
         {#if loading}
           <div class="animate-fade-in flex flex-col items-center justify-center gap-3 py-20">
-            <svg class="h-6 w-6 animate-spin text-primary" fill="none" viewBox="0 0 24 24"
-              ><circle
+            <svg class="h-6 w-6 animate-spin text-primary" fill="none" viewBox="0 0 24 24">
+              <circle
                 class="opacity-25"
                 cx="12"
                 cy="12"
@@ -964,8 +966,8 @@
                 class="opacity-75"
                 fill="currentColor"
                 d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-              ></path></svg
-            >
+              ></path>
+            </svg>
             <div class="text-sm text-muted-foreground">加载中...</div>
           </div>
         {:else}
@@ -1009,9 +1011,9 @@
                       <span class="relative inline-flex h-2 w-2 rounded-full bg-white"></span>
                     </span>
                     <span>停止录音</span>
-                    <span class="text-xs text-white/80 tabular-nums"
-                      >{formatRecordingTime(recordingSeconds)}</span
-                    >
+                    <span class="text-xs text-white/80 tabular-nums">
+                      {formatRecordingTime(recordingSeconds)}
+                    </span>
                   </button>
                 {:else if isTranscribing}
                   <button
@@ -1154,9 +1156,9 @@
                       title={level.label}
                       aria-label={`心情 ${level.label}`}
                     >
-                      <span class="mood-slider-emoji"
-                        ><MoodIcon mood={level.value} size={24} /></span
-                      >
+                      <span class="mood-slider-emoji">
+                        <MoodIcon mood={level.value} size={24} />
+                      </span>
                     </button>
                   {/each}
                 </div>
@@ -1415,9 +1417,9 @@
                           ? 'bg-muted/50 text-foreground'
                           : 'text-muted-foreground'}"
                       >
-                        <span class="font-medium text-foreground"
-                          >{suggestion.slice(0, tagInput.trim().length)}</span
-                        ><span>{suggestion.slice(tagInput.trim().length)}</span>
+                        <span class="font-medium text-foreground">
+                          {suggestion.slice(0, tagInput.trim().length)}
+                        </span><span>{suggestion.slice(tagInput.trim().length)}</span>
                       </button>
                     {/each}
                   </div>
@@ -1505,9 +1507,9 @@
                       title={level.label}
                       aria-label={`心情 ${level.label}`}
                     >
-                      <span class="mood-slider-emoji"
-                        ><MoodIcon mood={level.value} size={24} /></span
-                      >
+                      <span class="mood-slider-emoji">
+                        <MoodIcon mood={level.value} size={24} />
+                      </span>
                     </button>
                   {/each}
                 </div>
