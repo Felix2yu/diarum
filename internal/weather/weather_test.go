@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +15,30 @@ import (
 	"github.com/songtianlun/diarum/internal/config"
 	"github.com/songtianlun/diarum/internal/store"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// withMockTransport 替换 http.DefaultTransport，让依赖网络的测试完全离线。
+// weather 包内的 http.Client 均未显式设置 Transport，会回退到 http.DefaultTransport。
+func withMockTransport(t *testing.T, fn roundTripFunc) {
+	t.Helper()
+
+	original := http.DefaultTransport
+	http.DefaultTransport = fn
+	t.Cleanup(func() { http.DefaultTransport = original })
+}
+
+func httpResponse(status int, body string) *http.Response {
+	return &http.Response{
+		StatusCode: status,
+		Body:       io.NopCloser(strings.NewReader(body)),
+		Header:     make(http.Header),
+	}
+}
 
 func TestGetWMOInfo(t *testing.T) {
 	tests := []struct {
@@ -606,13 +631,21 @@ func TestGetCoords_CacheHit(t *testing.T) {
 }
 
 func TestSearchCities_Coordinates(t *testing.T) {
-	// Test coordinate parsing branch - uses Nominatim, may fail due to rate limiting
-	// but we just want to verify the parsing path is taken
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		if strings.Contains(req.URL.Host, "nominatim.openstreetmap.org") {
+			body := `{"address":{"city":"北京市","state":"北京市","country":"中国"},"lat":"39.9042","lon":"116.4074","display_name":"北京市, 中国"}`
+			return httpResponse(http.StatusOK, body), nil
+		}
+		return httpResponse(http.StatusNotFound, ""), nil
+	})
+
 	cities, err := SearchCities("39.9042,116.4074")
-	// Nominatim may rate limit, so we don't assert on success
-	// Just verify the function doesn't panic
-	_ = cities
-	_ = err
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cities) != 1 || cities[0].Name != "北京" {
+		t.Fatalf("unexpected cities: %+v", cities)
+	}
 }
 
 func TestSearchCities_OpenMeteoFallback(t *testing.T) {
@@ -696,71 +729,79 @@ func TestFetchFromQWeather_NoKey(t *testing.T) {
 func TestFetchFromQWeather_MockServer(t *testing.T) {
 	oldKey := qweatherAPIKey
 	qweatherAPIKey = "test-key"
-	defer func() { qweatherAPIKey = oldKey }()
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
 
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := qwDailyResponse{
-			Code: "200",
-			Daily: []qwDaily{
-				{FxDate: "2025-01-01", TempMax: "10", TempMin: "0", IconDay: "100", TextDay: "晴"},
-				{FxDate: "2025-01-02", TempMax: "12", TempMin: "2", IconDay: "101", TextDay: "多云"},
-			},
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		if strings.Contains(req.URL.Path, "/v7/weather/3d") {
+			body := `{"code":"200","daily":[{"fxDate":"2025-01-01","tempMax":"10","tempMin":"0","iconDay":"100","textDay":"晴"},{"fxDate":"2025-01-02","tempMax":"12","tempMin":"2","iconDay":"101","textDay":"多云"}]}`
+			return httpResponse(http.StatusOK, body), nil
 		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(resp)
-	}))
-	defer server.Close()
+		return httpResponse(http.StatusNotFound, ""), nil
+	})
 
-	// We can't easily override qweatherHost, so test the response parsing directly
-	// by using a known test
 	result, err := FetchFromQWeather("北京", 39.9, 116.4, "2025-01-01")
-	// This will fail because the real host is used, but we test the parsing logic via mock
-	if err != nil && strings.Contains(err.Error(), "request failed") {
-		// Expected - real API call failed, but the function structure is correct
-		t.Log("Expected network error for mock test")
-	} else if err == nil {
-		if result.City != "北京" {
-			t.Errorf("City = %q, want 北京", result.City)
-		}
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.City != "北京" {
+		t.Errorf("City = %q, want 北京", result.City)
+	}
+	if result.Provider != "qweather" {
+		t.Errorf("Provider = %q, want qweather", result.Provider)
 	}
 }
 
 func TestFetchFromQWeather_BadResponse(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusInternalServerError)
-		w.Write([]byte("server error"))
-	}))
-	defer server.Close()
+	oldKey := qweatherAPIKey
+	qweatherAPIKey = "test-key"
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
 
-	// Test that non-200 status code is handled
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusInternalServerError, "server error"), nil
+	})
+
 	_, err := FetchFromQWeather("北京", 39.9, 116.4, "2025-01-01")
 	if err == nil {
-		t.Log("Expected error from real API or mock server")
+		t.Fatal("expected error for non-200 response")
 	}
 }
 
 func TestFetchFromQWeather_NoDataForDate(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := qwDailyResponse{
-			Code:  "200",
-			Daily: []qwDaily{},
-		}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(resp)
-	}))
-	defer server.Close()
+	oldKey := qweatherAPIKey
+	qweatherAPIKey = "test-key"
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
 
-	// The function will try to call real API first
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"code":"200","daily":[]}`), nil
+	})
+
 	_, err := FetchFromQWeather("北京", 39.9, 116.4, "2099-01-01")
-	if err != nil {
-		t.Logf("Expected error: %v", err)
+	if err == nil {
+		t.Fatal("expected error when date has no data")
 	}
 }
 
 func TestServiceGetWeather(t *testing.T) {
-	if _, ok := os.LookupEnv("QWEATHER_API_KEY"); !ok {
-		t.Skip("QWEATHER_API_KEY not set, skipping integration test")
-	}
+	// 设为非空 key 并让 QWeather 返回 404，验证完整链路：地理编码 → QWeather 失败 → Open-Meteo 回退。
+	oldKey := qweatherAPIKey
+	qweatherAPIKey = "test-key"
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
+
+	today := time.Now().Format(time.DateOnly)
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(req.URL.Host, "qweather.com"):
+			return httpResponse(http.StatusNotFound, ""), nil
+		case strings.Contains(req.URL.Host, "geocoding-api.open-meteo.com"):
+			return httpResponse(http.StatusOK, `{"results":[{"name":"北京","latitude":39.9042,"longitude":116.4074,"country":"中国","admin1":"北京市"}]}`), nil
+		case strings.Contains(req.URL.Host, "api.open-meteo.com"),
+			strings.Contains(req.URL.Host, "archive-api.open-meteo.com"):
+			body := fmt.Sprintf(`{"daily":{"weather_code":[1],"temperature_2m_max":[12.5],"temperature_2m_min":[3.5],"time":[%q]}}`, today)
+			return httpResponse(http.StatusOK, body), nil
+		default:
+			return httpResponse(http.StatusNotFound, ""), nil
+		}
+	})
 
 	svc := NewService()
 
@@ -772,11 +813,29 @@ func TestServiceGetWeather(t *testing.T) {
 	if result.City != "北京" {
 		t.Errorf("City = %q, want 北京", result.City)
 	}
+	if result.Provider != "openmeteo" {
+		t.Errorf("Provider = %q, want openmeteo", result.Provider)
+	}
 
 	t.Logf("Weather for 北京: %s", FormatDisplay(result.WMOCode, result.TempMin, result.TempMax))
 }
 
 func TestServiceGetWeatherByCoords(t *testing.T) {
+	// 强制走 Open-Meteo 路径，避免依赖真实 QWeather 服务。
+	oldKey := qweatherAPIKey
+	qweatherAPIKey = ""
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
+
+	today := time.Now().Format(time.DateOnly)
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		if strings.Contains(req.URL.Host, "api.open-meteo.com") ||
+			strings.Contains(req.URL.Host, "archive-api.open-meteo.com") {
+			body := fmt.Sprintf(`{"daily":{"weather_code":[3],"temperature_2m_max":[10],"temperature_2m_min":[1],"time":[%q]}}`, today)
+			return httpResponse(http.StatusOK, body), nil
+		}
+		return httpResponse(http.StatusNotFound, ""), nil
+	})
+
 	svc := NewService()
 	result, err := svc.GetWeatherByCoords("北京", 39.9042, 116.4074, "")
 	if err != nil {
@@ -859,18 +918,14 @@ func TestGeocodeCity_WithMock(t *testing.T) {
 }
 
 func TestFetchWeatherFromOpenMeteo_NoData(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := OpenMeteoResponse{}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(resp)
-	}))
-	defer server.Close()
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"daily":{}}`), nil
+	})
 
-	// We can't easily override the URL, but we can test the function directly
-	// which will use the real API and may succeed
 	_, err := FetchWeatherFromOpenMeteo("NonExistentCity12345", 0, 0, "2025-01-01")
-	// May get no data or an error
-	_ = err
+	if err == nil {
+		t.Fatal("expected error when daily data is empty")
+	}
 }
 
 func TestSimpleCodeInfo_Completeness(t *testing.T) {
@@ -903,42 +958,55 @@ func TestFormatDisplay_AllWeatherTypes(t *testing.T) {
 }
 
 func TestFetchWeatherFromOpenMeteo_EmptyDaily(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := `{"daily":{"weather_code":[],"temperature_2m_max":[],"temperature_2m_min":[],"time":[]}}`
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, resp)
-	}))
-	defer server.Close()
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"daily":{"weather_code":[],"temperature_2m_max":[],"temperature_2m_min":[],"time":[]}}`), nil
+	})
 
-	// The function uses hardcoded URLs, so we test via direct call with invalid coords
-	// that will return an error from the real API
 	_, err := FetchWeatherFromOpenMeteo("test", 999, 999, "2025-01-01")
-	// This will likely fail with a network error or invalid response
-	_ = err
+	if err == nil {
+		t.Fatal("expected error when daily arrays are empty")
+	}
 }
 
 func TestGeocodeWithOpenMeteo_InvalidJSON(t *testing.T) {
-	// geocodeWithOpenMeteo uses hardcoded URLs, so we test the retry logic
-	// by calling with invalid coordinates that may return various responses
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, "not json"), nil
+	})
+
 	_, _, err := geocodeWithOpenMeteo("")
-	if err != nil && !strings.Contains(err.Error(), "not found") {
-		t.Logf("Expected error: %v", err)
+	if err == nil {
+		t.Fatal("expected error for invalid JSON")
 	}
 }
 
 func TestGeocodeWithNominatim_InvalidCity(t *testing.T) {
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, "not json"), nil
+	})
+
 	_, _, err := geocodeWithNominatim("")
-	if err != nil {
-		t.Logf("Expected error for empty city: %v", err)
+	if err == nil {
+		t.Fatal("expected error for invalid JSON")
 	}
 }
 
 func TestServiceGetWeather_CacheMiss(t *testing.T) {
+	// 强制跳过 QWeather，所有 provider 都返回空结果，验证错误路径。
+	oldKey := qweatherAPIKey
+	qweatherAPIKey = ""
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
+
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		if strings.Contains(req.URL.Host, "geocoding-api.open-meteo.com") {
+			return httpResponse(http.StatusOK, `{"results":[]}`), nil
+		}
+		return httpResponse(http.StatusOK, `[]`), nil
+	})
+
 	svc := NewService()
-	// This will try to geocode "NonExistentCityXYZ123" which should fail
 	_, err := svc.GetWeather("NonExistentCityXYZ123", "2025-01-01")
 	if err == nil {
-		t.Log("Expected error for non-existent city")
+		t.Fatal("expected error for non-existent city")
 	}
 }
 
@@ -1383,21 +1451,21 @@ func TestGeocodeCity_QWeatherSuccess(t *testing.T) {
 }
 
 func TestGeocodeCity_QWeatherFails_OpenMeteoSucceeds(t *testing.T) {
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		resp := qwGeoResponse{Code: "400", Location: []qwGeoResult{}}
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(resp)
-	}))
-	defer server.Close()
-
 	oldKey := qweatherAPIKey
-	oldHost := qweatherAPIHost
 	qweatherAPIKey = "test-key"
-	qweatherAPIHost = strings.TrimPrefix(server.URL, "http://")
-	defer func() {
-		qweatherAPIKey = oldKey
-		qweatherAPIHost = oldHost
-	}()
+	t.Cleanup(func() { qweatherAPIKey = oldKey })
+
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		switch {
+		case strings.Contains(req.URL.Host, "qweather.com"):
+			return httpResponse(http.StatusOK, `{"code":"400","location":[]}`), nil
+		case strings.Contains(req.URL.Host, "geocoding-api.open-meteo.com"):
+			body := `{"results":[{"name":"Beijing","latitude":39.9042,"longitude":116.4074,"country":"中国","admin1":"北京市"}]}`
+			return httpResponse(http.StatusOK, body), nil
+		default:
+			return httpResponse(http.StatusNotFound, ""), nil
+		}
+	})
 
 	lat, _, err := geocodeCity("Beijing")
 	if err != nil {
@@ -1500,9 +1568,13 @@ func TestGeocodeWithOpenMeteo_Success(t *testing.T) {
 }
 
 func TestGeocodeWithOpenMeteo_CityNotFound(t *testing.T) {
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"results":[]}`), nil
+	})
+
 	_, _, err := geocodeWithOpenMeteo("NonExistentCityXYZ12345")
 	if err == nil {
-		t.Log("Expected error for non-existent city")
+		t.Fatal("expected error for non-existent city")
 	}
 }
 
@@ -1520,9 +1592,13 @@ func TestGeocodeWithNominatim_Success(t *testing.T) {
 }
 
 func TestGeocodeWithNominatim_CityNotFound(t *testing.T) {
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `[]`), nil
+	})
+
 	_, _, err := geocodeWithNominatim("NonExistentCityXYZ12345")
 	if err == nil {
-		t.Log("Expected error for non-existent city")
+		t.Fatal("expected error for non-existent city")
 	}
 }
 
@@ -1727,9 +1803,16 @@ func TestSearchOpenMeteo_Success(t *testing.T) {
 }
 
 func TestSearchOpenMeteo_CityNotFound(t *testing.T) {
-	_, err := searchOpenMeteo("NonExistentCityXYZ12345")
-	if err == nil {
-		t.Log("Expected error for non-existent city")
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"results":[]}`), nil
+	})
+
+	cities, err := searchOpenMeteo("NonExistentCityXYZ12345")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cities) != 0 {
+		t.Fatalf("expected no cities, got %d", len(cities))
 	}
 }
 
@@ -1757,10 +1840,13 @@ func TestParseQwGeoResponse_ReadError(t *testing.T) {
 }
 
 func TestSearchOpenMeteo_BadStatus(t *testing.T) {
-	// searchOpenMeteo uses hardcoded URLs, test with empty query to trigger error
-	_, err := searchOpenMeteo("")
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusInternalServerError, "boom"), nil
+	})
+
+	_, err := searchOpenMeteo("北京")
 	if err == nil {
-		t.Log("Expected error for empty query")
+		t.Fatal("expected error for non-200 status")
 	}
 }
 
@@ -1882,9 +1968,16 @@ func TestSearchQwRequestBearer_InvalidJSON(t *testing.T) {
 }
 
 func TestSearchOpenMeteo_EmptyQuery(t *testing.T) {
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"results":[]}`), nil
+	})
+
 	cities, err := searchOpenMeteo("NonExistentCityXYZ12345")
-	if err == nil && len(cities) == 0 {
-		t.Log("Expected error or empty results for non-existent city")
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(cities) != 0 {
+		t.Fatalf("expected no cities, got %d", len(cities))
 	}
 }
 
@@ -1932,27 +2025,40 @@ func TestFetchWeatherFromOpenMeteo_WithDate(t *testing.T) {
 }
 
 func TestFetchWeatherFromOpenMeteo_DateNotFound(t *testing.T) {
-	// Request a date far in the future that won't be in forecast
+	// 请求一个不在返回数据中的日期，应回退到第一条可用数据
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		body := `{"daily":{"weather_code":[1],"temperature_2m_max":[12],"temperature_2m_min":[2],"time":["2025-06-15"]}}`
+		return httpResponse(http.StatusOK, body), nil
+	})
+
 	result, err := FetchWeatherFromOpenMeteo("北京", 39.9042, 116.4074, "2099-12-31")
 	if err != nil {
-		t.Logf("Expected error or fallback: %v", err)
-	} else if result != nil {
-		// Should return first available day as fallback
-		t.Logf("Got fallback result for date: %s", result.Date)
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.Date != "2025-06-15" {
+		t.Errorf("Date = %q, want fallback 2025-06-15", result.Date)
 	}
 }
 
 func TestGeocodeWithOpenMeteo_EmptyResults(t *testing.T) {
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `{"results":[]}`), nil
+	})
+
 	_, _, err := geocodeWithOpenMeteo("NonExistentCityXYZ12345")
 	if err == nil {
-		t.Log("Expected error for non-existent city")
+		t.Fatal("expected error for non-existent city")
 	}
 }
 
 func TestGeocodeWithNominatim_EmptyResults(t *testing.T) {
+	withMockTransport(t, func(req *http.Request) (*http.Response, error) {
+		return httpResponse(http.StatusOK, `[]`), nil
+	})
+
 	_, _, err := geocodeWithNominatim("NonExistentCityXYZ12345")
 	if err == nil {
-		t.Log("Expected error for non-existent city")
+		t.Fatal("expected error for non-existent city")
 	}
 }
 
