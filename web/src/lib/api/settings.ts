@@ -1,4 +1,4 @@
-import { pb } from './client';
+import { apiRequest, pb } from './client';
 import { DEFAULT_WEATHER_OPTIONS, sanitizeWeatherOptions } from '#lib/utils/diaryEmoji.js';
 
 export interface ApiTokenStatus {
@@ -99,18 +99,10 @@ export async function getApiToken(): Promise<ApiTokenStatus> {
  */
 export async function toggleApiToken(): Promise<ApiTokenStatus> {
   try {
-    const response = await fetch('/api/v1/settings/api-token/toggle', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${pb.authStore.token}`
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to toggle API token');
-    }
-
-    const data = await response.json();
+    const data = await apiRequest<{ enabled: boolean; token: string }>(
+      '/settings/api-token/toggle',
+      { method: 'POST' }
+    );
     return { exists: true, enabled: data.enabled, token: data.token };
   } catch (error) {
     console.error('Error toggling API token:', error);
@@ -123,18 +115,10 @@ export async function toggleApiToken(): Promise<ApiTokenStatus> {
  */
 export async function resetApiToken(): Promise<ApiTokenStatus> {
   try {
-    const response = await fetch('/api/v1/settings/api-token/reset', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${pb.authStore.token}`
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error('Failed to reset API token');
-    }
-
-    const data = await response.json();
+    const data = await apiRequest<{ enabled: boolean; token: string }>(
+      '/settings/api-token/reset',
+      { method: 'POST' }
+    );
     return { exists: true, enabled: data.enabled, token: data.token };
   } catch (error) {
     console.error('Error resetting API token:', error);
@@ -216,17 +200,7 @@ export async function saveMemosSettings(
 }
 
 export async function resetMemosWebhookToken(): Promise<MemosSettings> {
-  const response = await fetch('/api/v1/memos/settings/reset-token', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${pb.authStore.token}`
-    }
+  return apiRequest<MemosSettings>('/memos/settings/reset-token', {
+    method: 'POST'
   });
-
-  if (!response.ok) {
-    const data = await response.json().catch(() => ({}));
-    throw new Error(data.message || 'Failed to reset Memos webhook token');
-  }
-
-  return await response.json();
 }

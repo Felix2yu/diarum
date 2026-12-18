@@ -1,4 +1,4 @@
-import { pb } from './client';
+import { apiRequest, pb, type User } from './client';
 
 export interface LoginCredentials {
   usernameOrEmail: string;
@@ -12,12 +12,18 @@ export interface RegisterData {
   passwordConfirm: string;
 }
 
+interface AuthResponse {
+  token?: string;
+  record?: User;
+  [key: string]: unknown;
+}
+
 /**
  * Login with username/email and password
  */
 export async function login(credentials: LoginCredentials) {
   try {
-    const response = await fetch('/api/v1/auth/login', {
+    const data = await apiRequest<AuthResponse>('/auth/login', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -25,23 +31,15 @@ export async function login(credentials: LoginCredentials) {
       body: JSON.stringify(credentials)
     });
 
-    const data = await response.json();
-    if (!response.ok) {
-      return {
-        success: false,
-        error: data?.message || 'Login failed'
-      };
-    }
-
     if (data?.token && data?.record) {
       pb.authStore.save(data.token, data.record);
     }
 
     return { success: true, data };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
-      error: error.message || 'Login failed'
+      error: error instanceof Error ? error.message : 'Login failed'
     };
   }
 }
@@ -51,7 +49,7 @@ export async function login(credentials: LoginCredentials) {
  */
 export async function register(data: RegisterData) {
   try {
-    const response = await fetch('/api/v1/auth/register', {
+    const result = await apiRequest<unknown>('/auth/register', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -59,24 +57,16 @@ export async function register(data: RegisterData) {
       body: JSON.stringify(data)
     });
 
-    const result = await response.json();
-    if (!response.ok) {
-      return {
-        success: false,
-        error: result?.message || 'Registration failed'
-      };
-    }
-
     // Auto-login after registration
     await login({
       usernameOrEmail: data.username,
       password: data.password
     });
     return { success: true, data: result };
-  } catch (error: any) {
+  } catch (error: unknown) {
     return {
       success: false,
-      error: error.message || 'Registration failed'
+      error: error instanceof Error ? error.message : 'Registration failed'
     };
   }
 }

@@ -1,4 +1,4 @@
-import { pb, type Diary } from './client';
+import { apiRequest, pb, type Diary } from './client';
 
 export type { Diary };
 
@@ -298,23 +298,15 @@ export interface DiaryVersionDetail extends DiaryVersionSummary {
   tags?: string[];
 }
 
-function authHeaders(): Record<string, string> {
-  return { Authorization: `Bearer ${pb.authStore.token}` };
-}
-
 /**
  * 列出日记的历史版本（摘要，按时间倒序）
  */
 export async function listDiaryVersions(diaryId: string): Promise<DiaryVersionSummary[] | null> {
   try {
-    const response = await fetch(`/api/v1/diaries/${encodeURIComponent(diaryId)}/versions`, {
-      headers: authHeaders()
-    });
-    if (!response.ok) {
-      return null;
-    }
-    const data = await response.json();
-    return (data.versions ?? []) as DiaryVersionSummary[];
+    const data = await apiRequest<{ versions?: DiaryVersionSummary[] }>(
+      `/diaries/${encodeURIComponent(diaryId)}/versions`
+    );
+    return data.versions ?? [];
   } catch (error) {
     console.error('Error listing diary versions:', error);
     return null;
@@ -329,14 +321,9 @@ export async function getDiaryVersion(
   versionId: string
 ): Promise<DiaryVersionDetail | null> {
   try {
-    const response = await fetch(
-      `/api/v1/diaries/${encodeURIComponent(diaryId)}/versions/${encodeURIComponent(versionId)}`,
-      { headers: authHeaders() }
+    return await apiRequest<DiaryVersionDetail>(
+      `/diaries/${encodeURIComponent(diaryId)}/versions/${encodeURIComponent(versionId)}`
     );
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as DiaryVersionDetail;
   } catch (error) {
     console.error('Error fetching diary version:', error);
     return null;
@@ -351,14 +338,10 @@ export async function restoreDiaryVersion(
   versionId: string
 ): Promise<Diary | null> {
   try {
-    const response = await fetch(
-      `/api/v1/diaries/${encodeURIComponent(diaryId)}/versions/${encodeURIComponent(versionId)}/restore`,
-      { method: 'POST', headers: authHeaders() }
+    return await apiRequest<Diary>(
+      `/diaries/${encodeURIComponent(diaryId)}/versions/${encodeURIComponent(versionId)}/restore`,
+      { method: 'POST' }
     );
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as Diary;
   } catch (error) {
     console.error('Error restoring diary version:', error);
     return null;

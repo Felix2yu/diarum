@@ -12,6 +12,7 @@
   import PWAUpdatePrompt from '#lib/components/PWAUpdatePrompt.svelte';
   import OnlineStatusBanner from '#lib/components/OnlineStatusBanner.svelte';
   import Lightbox from '#lib/components/ui/Lightbox.svelte';
+  import ConfirmHost from '#lib/components/ui/ConfirmHost.svelte';
 
   let { children }: { children: Snippet } = $props();
 
@@ -46,5 +47,6 @@
 <OnlineStatusBanner />
 {@render children()}
 <Lightbox />
+<ConfirmHost />
 <PWAInstallPrompt />
 <PWAUpdatePrompt />

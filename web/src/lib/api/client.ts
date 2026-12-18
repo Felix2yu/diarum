@@ -1,4 +1,5 @@
 import { writable } from 'svelte/store';
+import { createHttpClient, type RequestOptions, type ResponseContext } from './http-client';
 
 export interface User {
   id: string;
@@ -129,6 +130,35 @@ pb.authStore.onChange(() => {
 
 export const currentUser = writable(pb.authStore.model);
 export const isAuthenticated = writable(pb.authStore.isValid);
+
+function resolveApiErrorMessage(ctx: ResponseContext): string | undefined {
+  const body = ctx.json;
+  if (body && typeof body === 'object') {
+    const record = body as Record<string, unknown>;
+    if (typeof record.message === 'string' && record.message) return record.message;
+    if (typeof record.error === 'string' && record.error) return record.error;
+  }
+  return ctx.text || undefined;
+}
+
+const apiHttpClient = createHttpClient({
+  baseUrl: '/api/v1',
+  credentials: 'same-origin',
+  resolveErrorMessage: resolveApiErrorMessage
+});
+
+/**
+ * JSON API 统一入口：标准核心负责超时、信号合并、错误形状与 401 前的传输处理；
+ * Bearer token 必须在每次请求时从 authStore 读取，不能在模块初始化时固化到默认头。
+ */
+export function apiRequest<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers = new Headers(options.headers);
+  const token = pb.authStore.token;
+  if (token && !headers.has('Authorization')) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  return apiHttpClient.request<T>(path, { ...options, headers });
+}
 
 let restoreFetchInterceptor: (() => void) | null = null;
 

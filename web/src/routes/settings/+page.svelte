@@ -61,6 +61,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import MoodIcon from '#lib/components/ui/MoodIcon.svelte';
   import HolidaySettings from '#lib/components/holidays/HolidaySettings.svelte';
+  import { confirmDialog } from '#lib/components/ui/confirm-store.svelte.js';
 
   type SettingsTab =
     | 'general'
@@ -525,7 +526,13 @@
   }
 
   async function handleReset() {
-    if (!confirm('确定要重置您的 API token 吗？任何现有的集成都将停止工作。')) {
+    if (
+      !(await confirmDialog('确定要重置您的 API token 吗？任何现有的集成都将停止工作。', {
+        title: '重置 API Token',
+        danger: true,
+        confirmText: '重置'
+      }))
+    ) {
       return;
     }
     resetting = true;
@@ -572,7 +579,16 @@
   }
 
   async function handleResetMemosWebhookToken() {
-    if (!confirm('确定要重置 Memos webhook URL 吗？之前在 Memos 中配置的旧 URL 将停止工作。')) {
+    if (
+      !(await confirmDialog(
+        '确定要重置 Memos webhook URL 吗？之前在 Memos 中配置的旧 URL 将停止工作。',
+        {
+          title: '重置 Webhook URL',
+          danger: true,
+          confirmText: '重置'
+        }
+      ))
+    ) {
       return;
     }
     memosResetting = true;
@@ -1083,7 +1099,14 @@
   }
 
   async function handleDeleteBackup(id: string) {
-    if (!confirm('确定要删除这个备份吗？')) return;
+    if (
+      !(await confirmDialog('确定要删除这个备份吗？此操作不可撤销。', {
+        title: '删除备份',
+        danger: true,
+        confirmText: '删除'
+      }))
+    )
+      return;
     try {
       await deleteBackupById(id);
       syncBackupRecordsFromStore();

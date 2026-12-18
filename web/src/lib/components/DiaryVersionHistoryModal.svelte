@@ -7,6 +7,7 @@
     type DiaryVersionDetail
   } from '#lib/api/diaries.js';
   import type { Diary } from '#lib/api/client.js';
+  import { confirmDialog } from '#lib/components/ui/confirm-store.svelte.js';
 
   let {
     open = $bindable(false),
@@ -63,8 +64,12 @@
 
   async function handleRestore() {
     if (!selected) return;
-    const ok = window.confirm(
-      `确定把日记恢复到 ${formatTime(selected.created)} 的版本吗？\n当前内容会先保存为新版本，此操作可以再次撤销。`
+    const ok = await confirmDialog(
+      `确定把日记恢复到 ${formatTime(selected.created)} 的版本吗？\n当前内容会先保存为新版本，此操作可以再次撤销。`,
+      {
+        title: '恢复历史版本',
+        confirmText: '恢复'
+      }
     );
     if (!ok) return;
     restoring = true;
