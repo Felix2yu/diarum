@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log"
 	"net/http"
 	"time"
 
@@ -19,9 +20,9 @@ func RegisterHealthRoutes(e *echo.Echo, s *store.Store) {
 		defer cancel()
 
 		if err := s.DB.PingContext(ctx); err != nil {
+			log.Printf("[health] database ping failed: %v", err)
 			return c.JSON(http.StatusServiceUnavailable, map[string]string{
 				"status": "error",
-				"error":  err.Error(),
 			})
 		}
 

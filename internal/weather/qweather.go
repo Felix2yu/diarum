@@ -12,9 +12,17 @@ import (
 var qweatherAPIKey string
 var qweatherAPIHost string
 
+// qweatherEnv 读取和风天气环境变量：优先 DIARUM_QWEATHER_<KEY>，兼容旧名 QWEATHER_<KEY>。
+func qweatherEnv(key string) string {
+	if v := os.Getenv("DIARUM_QWEATHER_" + key); v != "" {
+		return v
+	}
+	return os.Getenv("QWEATHER_" + key)
+}
+
 func init() {
-	qweatherAPIKey = os.Getenv("QWEATHER_API_KEY")
-	qweatherAPIHost = os.Getenv("QWEATHER_API_HOST")
+	qweatherAPIKey = qweatherEnv("API_KEY")
+	qweatherAPIHost = qweatherEnv("API_HOST")
 }
 
 func QWeatherEnabled() bool {

@@ -1,14 +1,31 @@
 package api
 
 import (
+	"errors"
+	"fmt"
+	"log"
 	"net/http"
 
 	"github.com/labstack/echo/v5"
 )
 
+// validationError 表示面向用户的输入校验失败，可安全回传文案。
+type validationError struct{ msg string }
+
+func (e *validationError) Error() string { return e.msg }
+
+func validationf(format string, args ...any) error {
+	return &validationError{msg: fmt.Sprintf(format, args...)}
+}
+
+func isValidation(err error) bool {
+	var v *validationError
+	return errors.As(err, &v)
+}
+
 func badRequest(message string, err error) error {
 	if err != nil {
-		return echo.NewHTTPError(http.StatusBadRequest, message+": "+err.Error())
+		log.Printf("[api] bad request: %s: %v", message, err)
 	}
 	return echo.NewHTTPError(http.StatusBadRequest, message)
 }
@@ -28,16 +45,15 @@ func notFound(message string) error {
 // serviceUnavailable returns a 503 with a structured body so the frontend can
 // reliably distinguish "service not configured" from other client errors.
 func serviceUnavailable(message string, err error) error {
-	status := http.StatusServiceUnavailable
 	if err != nil {
-		return echo.NewHTTPError(status, message+": "+err.Error())
+		log.Printf("[api] service unavailable: %s: %v", message, err)
 	}
-	return echo.NewHTTPError(status, message)
+	return echo.NewHTTPError(http.StatusServiceUnavailable, message)
 }
 
 func serverError(message string, err error) error {
 	if err != nil {
-		return echo.NewHTTPError(http.StatusInternalServerError, message+": "+err.Error())
+		log.Printf("[api] server error: %s: %v", message, err)
 	}
 	return echo.NewHTTPError(http.StatusInternalServerError, message)
 }

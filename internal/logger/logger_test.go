@@ -117,3 +117,11 @@ func TestInitLogLevelFromEnv(t *testing.T) {
 		})
 	}
 }
+
+func TestLevelFromEnvPrefixedTakesPrecedence(t *testing.T) {
+	t.Setenv("DIARUM_LOG_LEVEL", "error")
+	t.Setenv("LOG_LEVEL", "debug")
+	if got := LevelFromEnv(); got != LevelError {
+		t.Fatalf("LevelFromEnv() = %v, want LevelError", got)
+	}
+}

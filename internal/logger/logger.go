@@ -43,8 +43,16 @@ func init() {
 // LevelFromEnv resolves the initial logging level from the LOG_LEVEL and DEBUG
 // environment variables. It is exported so the resolution logic can be unit
 // tested independently of package initialization.
+// levelEnv 读取日志环境变量：优先 DIARUM_<KEY>，兼容无前缀旧名称。
+func levelEnv(key string) string {
+	if v := os.Getenv("DIARUM_" + key); v != "" {
+		return v
+	}
+	return os.Getenv(key)
+}
+
 func LevelFromEnv() Level {
-	level := strings.ToUpper(os.Getenv("LOG_LEVEL"))
+	level := strings.ToUpper(levelEnv("LOG_LEVEL"))
 	switch level {
 	case "DEBUG":
 		return LevelDebug
@@ -56,7 +64,7 @@ func LevelFromEnv() Level {
 		return LevelError
 	default:
 		// Also check DEBUG env var for backwards compatibility
-		if os.Getenv("DEBUG") != "" {
+		if levelEnv("DEBUG") != "" {
 			return LevelDebug
 		}
 		return LevelInfo

@@ -156,7 +156,7 @@ func TestBackupTriggerFailure(t *testing.T) {
 	RegisterBackupRoutes(e, s, authMiddlewareFor(user), scheduler, cfg)
 
 	rec := performRequest(t, e, http.MethodPost, "/api/v1/backups/trigger", nil, nil)
-	if rec.Code != http.StatusBadRequest {
+	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("trigger backup failure status = %d body=%s", rec.Code, rec.Body.String())
 	}
 }

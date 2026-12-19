@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sync"
 	"time"
@@ -51,8 +52,9 @@ func RegisterWeatherRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Mid
 					"error": "定位服务暂时不可用，请稍后重试或手动选择城市",
 				})
 			}
+			log.Printf("[weather] search cities failed: %v", err)
 			return c.JSON(http.StatusBadRequest, map[string]string{
-				"error": err.Error(),
+				"error": "Failed to search cities",
 			})
 		}
 
@@ -73,8 +75,9 @@ func RegisterWeatherRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Mid
 
 		result, err := svc.GetWeather(city, date)
 		if err != nil {
+			log.Printf("[weather] fetch weather failed: %v", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{
-				"error": err.Error(),
+				"error": "Failed to fetch weather",
 			})
 		}
 
@@ -110,8 +113,9 @@ func RegisterWeatherRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Mid
 
 		result, err := svc.GetWeatherByCoords(city, latF, lonF, date)
 		if err != nil {
+			log.Printf("[weather] fetch weather by coords failed: %v", err)
 			return c.JSON(http.StatusInternalServerError, map[string]string{
-				"error": err.Error(),
+				"error": "Failed to fetch weather",
 			})
 		}
 
@@ -283,9 +287,10 @@ func RegisterWeatherRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Mid
 			result, err := svc.GetWeather(city, date)
 			if err != nil {
 				failed++
+				log.Printf("[weather] backfill fetch failed for %s: %v", date, err)
 				if err := sendEvent("error", map[string]any{
 					"date":  date,
-					"error": err.Error(),
+					"error": "Failed to fetch weather",
 				}); err != nil {
 					return nil
 				}
@@ -303,9 +308,10 @@ func RegisterWeatherRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Mid
 			)
 			if err != nil {
 				failed++
+				log.Printf("[weather] backfill save failed for %s: %v", date, err)
 				if err := sendEvent("error", map[string]any{
 					"date":  date,
-					"error": err.Error(),
+					"error": "Failed to save weather",
 				}); err != nil {
 					return nil
 				}

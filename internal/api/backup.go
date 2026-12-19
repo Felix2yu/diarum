@@ -95,7 +95,7 @@ func RegisterBackupRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Midd
 	group.POST("/trigger", func(c *echo.Context) error {
 		userID := auth.CurrentUser(c).ID
 		if err := scheduler.RunNow(userID); err != nil {
-			return badRequest("Backup failed: "+err.Error(), nil)
+			return serverError("Backup failed", err)
 		}
 		return c.JSON(http.StatusOK, map[string]string{"status": "backup completed"})
 	})

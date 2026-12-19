@@ -177,7 +177,9 @@ docker compose up -d
 
 #### Docker 环境变量
 
-- `DIARUM_DATA_PATH`：设置数据目录路径（默认：`/app/data`）
+- `DIARUM_DATA_PATH`：设置数据目录路径（默认：`/app/data`；旧名 `DIARIA_DATA_PATH` 仍兼容）
+
+> 环境变量统一使用 `DIARUM_` 前缀：`DIARUM_LOG_LEVEL`（回退 `LOG_LEVEL`）、`DIARUM_DEBUG`（回退 `DEBUG`）、`DIARUM_PUSH_SUBSCRIBER`、`DIARUM_QWEATHER_API_KEY` / `DIARUM_QWEATHER_API_HOST`（回退 `QWEATHER_API_KEY` / `QWEATHER_API_HOST`）。无前缀旧名仍会作为兼容回退读取。
 
 ### 数据库备份（backup 子命令）
 

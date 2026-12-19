@@ -164,7 +164,8 @@ func RegisterHolidayRoutes(e *echo.Echo, svc *holidays.Service, authMiddleware e
 		defer cancel()
 		status, err := svc.RefreshPolicyYears(ctx)
 		if err != nil {
-			return echo.NewHTTPError(http.StatusBadGateway, "Failed to refresh holiday data: "+err.Error())
+			logger.Error("[Holidays] refresh failed: %v", err)
+			return echo.NewHTTPError(http.StatusBadGateway, "Failed to refresh holiday data")
 		}
 		overrides, err := svc.ListOverrides(0)
 		if err != nil {

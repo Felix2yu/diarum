@@ -152,7 +152,7 @@ func RegisterCheveretoRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.M
 		req.Header.Set("Content-Type", writer.FormDataContentType())
 		resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
 		if err != nil {
-			return badRequest(fmt.Sprintf("Upload to Chevereto failed: %v", err), nil)
+			return badRequest("Upload to Chevereto failed", err)
 		}
 		defer resp.Body.Close()
 		respBody, _ := io.ReadAll(resp.Body)

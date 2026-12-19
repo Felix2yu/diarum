@@ -185,7 +185,10 @@ func handleExport(c *echo.Context, s *store.Store) error {
 	}
 	buf, stats, err := BuildExportZip(s, userID, req)
 	if err != nil {
-		return badRequest(err.Error(), nil)
+		if isValidation(err) {
+			return badRequest(err.Error(), nil)
+		}
+		return serverError("Failed to export", err)
 	}
 	statsJSON, _ := json.Marshal(stats)
 	c.Response().Header().Set("Content-Type", "application/zip")
@@ -910,18 +913,18 @@ func calculateDateRange(req ExportRequest) (time.Time, time.Time, error) {
 		return time.Date(1970, 1, 1, 0, 0, 0, 0, time.UTC), endDate, nil
 	case "custom":
 		if req.StartDate == "" || req.EndDate == "" {
-			return time.Time{}, time.Time{}, fmt.Errorf("start_date and end_date are required for custom date range")
+			return time.Time{}, time.Time{}, validationf("start_date and end_date are required for custom date range")
 		}
 		start, err := time.Parse("2006-01-02", req.StartDate)
 		if err != nil {
-			return time.Time{}, time.Time{}, fmt.Errorf("invalid start_date format, expected YYYY-MM-DD")
+			return time.Time{}, time.Time{}, validationf("invalid start_date format, expected YYYY-MM-DD")
 		}
 		end, err := time.Parse("2006-01-02", req.EndDate)
 		if err != nil {
-			return time.Time{}, time.Time{}, fmt.Errorf("invalid end_date format, expected YYYY-MM-DD")
+			return time.Time{}, time.Time{}, validationf("invalid end_date format, expected YYYY-MM-DD")
 		}
 		if start.After(end) {
-			return time.Time{}, time.Time{}, fmt.Errorf("start_date cannot be after end_date")
+			return time.Time{}, time.Time{}, validationf("start_date cannot be after end_date")
 		}
 		return start, end.Add(24*time.Hour - time.Second), nil
 	default:

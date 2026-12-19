@@ -179,7 +179,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		models, err := fetchModels(body.BaseURL, body.APIKey)
 		if err != nil {
 			logger.Error("[POST /api/v1/ai/models] error fetching models: %v", err)
-			return badRequest("Failed to fetch models: "+err.Error(), nil)
+			return badRequest("Failed to fetch models", err)
 		}
 		return c.JSON(http.StatusOK, map[string]any{"models": models})
 	})
@@ -259,7 +259,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		}
 		text, err := aicore.Transcribe(ctx, cfg, audioBytes, origName, file.Header.Get("Content-Type"), language, model, prompt)
 		if err != nil {
-			return serverError("Speech recognition failed: "+err.Error(), nil)
+			return serverError("Speech recognition failed", err)
 		}
 
 		return c.JSON(http.StatusOK, map[string]any{
@@ -276,7 +276,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		defer cancel()
 		result, err := embeddingService.BuildAllVectors(ctx, userID)
 		if err != nil {
-			return badRequest("Failed to build vectors: "+err.Error(), nil)
+			return badRequest("Failed to build vectors", err)
 		}
 		return c.JSON(http.StatusOK, result)
 	})
@@ -289,7 +289,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		defer cancel()
 		result, err := embeddingService.BuildIncrementalVectors(ctx, userID)
 		if err != nil {
-			return badRequest("Failed to build vectors: "+err.Error(), nil)
+			return badRequest("Failed to build vectors", err)
 		}
 		return c.JSON(http.StatusOK, result)
 	})
@@ -301,7 +301,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		}
 		stats, err := embeddingService.GetVectorStats(c.Request().Context(), userID)
 		if err != nil {
-			return badRequest("Failed to get vector stats: "+err.Error(), nil)
+			return badRequest("Failed to get vector stats", err)
 		}
 		return c.JSON(http.StatusOK, stats)
 	})
@@ -423,7 +423,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		fullResponse, referencedDiaries, err := chatService.StreamChat(ctx, userID, body.ConversationID, body.Content, writer)
 		if err != nil {
 			logger.Error("[POST /api/v1/ai/chat] stream chat error: %v", err)
-			errData, _ := json.Marshal(map[string]string{"error": err.Error()})
+			errData, _ := json.Marshal(map[string]string{"error": "AI request failed"})
 			_, _ = writer.Write([]byte("data: " + string(errData) + "\n\n"))
 			writer.Flush()
 			return nil
@@ -738,13 +738,12 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		client := &http.Client{Timeout: 5 * time.Minute}
 		resp, err := client.Do(req)
 		if err != nil {
-			return serverError("AI request failed: "+err.Error(), nil)
+			return serverError("AI request failed", err)
 		}
 		defer resp.Body.Close()
 
 		if resp.StatusCode != http.StatusOK {
-			bodyText, _ := io.ReadAll(resp.Body)
-			return serverError(fmt.Sprintf("AI returned status %d: %s", resp.StatusCode, string(bodyText)), nil)
+			return serverError(fmt.Sprintf("AI returned status %d", resp.StatusCode), nil)
 		}
 
 		var aiResp struct {
@@ -884,7 +883,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 			{Role: "user", Content: content},
 		}, false)
 		if err != nil {
-			return serverError("AI request failed: "+err.Error(), nil)
+			return serverError("AI request failed", err)
 		}
 
 		return c.JSON(http.StatusOK, map[string]any{
