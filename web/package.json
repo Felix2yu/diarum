@@ -48,7 +48,7 @@
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/vite": "^4.3.5",
     "dompurify": "^3.5.2",
-    "html-to-image": "^1.11.13",
+    "html-to-image": "^2.2.2",
     "marked": "^18.4.2"
   },
   "overrides": {
