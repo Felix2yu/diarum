@@ -616,6 +616,9 @@ func TestMCPAuthMiddleware(t *testing.T) {
 				if httpErr.Code != tt.wantStatus {
 					t.Fatalf("status = %d, want %d", httpErr.Code, tt.wantStatus)
 				}
+				if tt.wantStatus == http.StatusUnauthorized && rec.Header().Get("WWW-Authenticate") == "" {
+					t.Error("401 应带 WWW-Authenticate 头")
+				}
 				return
 			}
 			if rec.Code != tt.wantStatus {

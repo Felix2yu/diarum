@@ -162,16 +162,20 @@ func newDiaryChangedHook(configService *config.ConfigService, embeddingService *
 func newMCPAuth(appStore *store.Store) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
+			unauthorized := func() error {
+				c.Response().Header().Set("WWW-Authenticate", `Bearer realm="diarum-mcp"`)
+				return echo.NewHTTPError(http.StatusUnauthorized, "Authentication required")
+			}
 			header := c.Request().Header.Get("Authorization")
 			after, ok := strings.CutPrefix(header, "Bearer ")
 			if !ok {
-				return echo.NewHTTPError(http.StatusUnauthorized, "Authentication required")
+				return unauthorized()
 			}
 			rawToken := strings.TrimSpace(after)
 
 			userID, err := appStore.ValidateAPIToken(rawToken)
 			if err != nil || userID == "" {
-				return echo.NewHTTPError(http.StatusUnauthorized, "Authentication required")
+				return unauthorized()
 			}
 			ctx := context.WithValue(c.Request().Context(), mcpserver.UserIDKey, userID)
 			c.SetRequest(c.Request().WithContext(ctx))

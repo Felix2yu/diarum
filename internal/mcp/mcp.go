@@ -7,25 +7,25 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"time"
 
-	"github.com/mark3labs/mcp-go/mcp"
-	"github.com/mark3labs/mcp-go/server"
 	"github.com/songtianlun/diarum/internal/aicore"
 	"github.com/songtianlun/diarum/internal/backup"
 	"github.com/songtianlun/diarum/internal/chat"
 	"github.com/songtianlun/diarum/internal/config"
 	"github.com/songtianlun/diarum/internal/embedding"
 	"github.com/songtianlun/diarum/internal/logger"
+	mcp "github.com/songtianlun/diarum/internal/mcp/toolkit"
 	"github.com/songtianlun/diarum/internal/store"
 	"github.com/songtianlun/diarum/internal/weather"
 )
 
 // Server wraps the MCP server with Diarum integration
 type Server struct {
-	mcpServer        *server.MCPServer
+	mcpServer        *mcpServer
 	store            *store.Store
 	configService    *config.ConfigService
 	embeddingService *embedding.EmbeddingService
@@ -47,15 +47,8 @@ func New(appStore *store.Store, configService *config.ConfigService, onDiaryChan
 		onDiaryChanged:   onDiaryChanged,
 	}
 
-	// Create MCP server
-	mcpServer := server.NewMCPServer(
-		"diarum",
-		"1.0.0",
-		server.WithToolCapabilities(true),
-		server.WithPromptCapabilities(false),
-	)
-
-	s.mcpServer = mcpServer
+	// Create MCP server (official go-sdk wrapper, see sdk_server.go)
+	s.mcpServer = newMCPServer()
 
 	// Register all tools
 	s.registerDiaryTools()
@@ -85,7 +78,7 @@ func (s *Server) notifyChanged(userID string) {
 // Each invocation logs tool name, user, duration, args (keys only), and result.
 // Handler panics are recovered and converted to error results so the server
 // doesn't crash on a single bad call.
-func (s *Server) addLoggedTool(tool mcp.Tool, handler server.ToolHandlerFunc) {
+func (s *Server) addLoggedTool(tool mcp.Tool, handler func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)) {
 	name := tool.Name
 	s.mcpServer.AddTool(tool, func(ctx context.Context, req mcp.CallToolRequest) (result *mcp.CallToolResult, err error) {
 		start := time.Now()
@@ -242,21 +235,9 @@ func (s *Server) speechConfig(userID string) (aicore.AIConfig, bool) {
 	return aicore.AIConfig{Enabled: true, APIKey: apiKey, BaseURL: baseURL, Model: model}, true
 }
 
-// GetStreamableHTTPServer returns a Streamable HTTP server
-func (s *Server) GetStreamableHTTPServer() *server.StreamableHTTPServer {
-	return server.NewStreamableHTTPServer(s.mcpServer,
-		server.WithEndpointPath("/mcp"),
-		server.WithStateLess(true),
-		server.WithStreamableHTTPCORS(
-			server.WithCORSAllowedOrigins("*"),
-			server.WithCORSAllowedMethods("GET", "POST", "OPTIONS"),
-			server.WithCORSAllowedHeaders("Content-Type", "Authorization", "Accept"),
-		),
-		server.WithProtectedResourceMetadata(server.ProtectedResourceMetadataConfig{
-			Resource:               "/mcp",
-			BearerMethodsSupported: []string{"header"},
-		}),
-	)
+// GetStreamableHTTPServer returns a stateless Streamable HTTP handler (official go-sdk).
+func (s *Server) GetStreamableHTTPServer() http.Handler {
+	return s.streamableHTTPHandler()
 }
 
 // ContextKey is a custom type for context keys to avoid collisions

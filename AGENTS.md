@@ -30,7 +30,7 @@ Diarum（吾身）是一个自托管的 AI 日记应用，核心理念是"一天
 | UI 样式 | Tailwind CSS 3 |
 | 构建工具 | Vite 8 |
 | AI 集成 | OpenAI-compatible API + chromem-go 向量数据库 (RAG) |
-| MCP 服务器 | mcp-go (Model Context Protocol) |
+| MCP 服务器 | 官方 go-sdk `github.com/modelcontextprotocol/go-sdk` (Model Context Protocol，无状态 Streamable HTTP) |
 | 部署 | Docker (多架构, GHCR) |
 
 ## 目录结构

@@ -327,7 +327,7 @@ Diarum 内置 MCP (Model Context Protocol) 服务端，可通过 `/mcp` 端点�
 }
 ```
 
-> **提示**：所有支持 MCP Streamable HTTP 或 SSE 协议的客户端均可接入。如客户端要求 SSE 类型，将 URL 末尾改为 `/mcp` 即可（Diarum 同时兼容两种协议）。
+> **提示**：所有支持 MCP Streamable HTTP 的客户端均可接入。服务端采用无状态 Streamable HTTP + JSON 响应（不维护会话、不提供旧版 HTTP+SSE 长连接），`GET/DELETE /mcp` 返回 405。
 
 ### 单元测试
 
