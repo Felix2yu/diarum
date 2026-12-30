@@ -4,6 +4,30 @@ export interface MediaWithDiary extends Media {
   expand?: {
     diary?: Diary[];
   };
+  /** 拍摄位置（WGS84）与相机本地时间，仅媒体库时间线返回。 */
+  location?: { lat: number; lng: number; taken: string };
+}
+
+/** 图库时间线条目类型：media 为存储图片，external 为外链图片。 */
+export type GalleryKind = 'media' | 'external';
+
+/**
+ * GET /api/v1/media/lookup 的响应：按图片在日记正文中的地址返回图库视角
+ * 的详情。存储图片带关联日记与拍摄位置；外链图片带 url、名称与引用它的
+ * 日记（日记还没保存时为空）。
+ */
+export interface MediaLookup extends Media {
+  expand?: {
+    diary?: Diary[];
+  };
+  location?: { lat: number; lng: number; taken: string };
+  kind: GalleryKind;
+  /** 存储在 Diarum 的图片可移入回收站；外链图片只能从正文移除。 */
+  managed: boolean;
+  /** 外链图片在正文中的原始地址。 */
+  url?: string;
+  /** 外链图片最早被日记引用的当天（"2006-01-02 00:00:00.000Z"）。 */
+  date?: string;
 }
 
 export async function getAllMedia(
@@ -42,6 +66,20 @@ export async function deleteMediaById(id: string): Promise<boolean> {
     console.error('Error deleting media:', error);
     return false;
   }
+}
+
+/**
+ * 图库对日记正文中某张图片的详情；图库没有它（例如已移入回收站）时返回
+ * null，请求失败或被中止时抛错。
+ */
+export async function lookupMedia(url: string, signal?: AbortSignal): Promise<MediaLookup | null> {
+  const response = await fetch(`/api/v1/media/lookup?url=${encodeURIComponent(url)}`, {
+    headers: { Authorization: `Bearer ${pb.authStore.token}` },
+    signal
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return await response.json();
 }
 
 export async function getTrashMedia(

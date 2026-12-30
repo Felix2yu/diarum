@@ -27,6 +27,7 @@ import (
 	"github.com/songtianlun/diarum/internal/holidays"
 	"github.com/songtianlun/diarum/internal/logger"
 	mcpserver "github.com/songtianlun/diarum/internal/mcp"
+	"github.com/songtianlun/diarum/internal/medialib"
 	"github.com/songtianlun/diarum/internal/push"
 	"github.com/songtianlun/diarum/internal/static"
 	"github.com/songtianlun/diarum/internal/store"
@@ -363,6 +364,9 @@ func run(args []string, stdout io.Writer) error {
 	api.RegisterAuthRoutes(e, appStore, authService)
 	api.RegisterDiaryRoutes(e, appStore, authMiddleware, onDiaryChanged)
 	api.RegisterMediaRoutes(e, appStore, authMiddleware, authService)
+	photoLocator := medialib.NewLocator(appStore)
+	api.RegisterMediaMapRoutes(e, appStore, authMiddleware, photoLocator)
+	photoLocator.Start(context.Background())
 	api.RegisterImageUploadRoutes(e, appStore, authMiddleware)
 	// Initialize weather service (needed by settings routes for scheduler notifications)
 	weatherSvc := weather.NewService()

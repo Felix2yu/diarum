@@ -116,7 +116,24 @@
 </svelte:head>
 
 <div class="flex min-h-[100dvh] min-h-screen flex-col bg-background">
-  <PageHeader title="日历" />
+  <PageHeader title="日历">
+    <a
+      slot="actions"
+      href={resolve('/map')}
+      class="rounded-lg p-2 text-foreground/70 transition-colors duration-200 hover:bg-muted/50 hover:text-foreground"
+      title="照片地图"
+      aria-label="照片地图"
+    >
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M9 20l-5.4-2.7A1 1 0 013 16.4V5.6a1 1 0 011.4-.9L9 7m0 13l6-3m-6 3V7m6 10l4.6 2.3a1 1 0 001.4-.9V7.6a1 1 0 00-.6-.9L15 4m0 13V4m0 0L9 7"
+        />
+      </svg>
+    </a>
+  </PageHeader>
 
   <!-- Calendar -->
   <main

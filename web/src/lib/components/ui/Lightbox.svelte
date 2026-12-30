@@ -2,10 +2,12 @@
   import {
     closeLightbox,
     lightbox,
+    removeFromEntry,
     showLightboxImage,
     showNextLightboxImage,
     showPrevLightboxImage
   } from '#lib/stores/lightbox.js';
+  import EntryMediaDetails from '#lib/components/media/EntryMediaDetails.svelte';
 
   const MIN_SCALE = 1;
   const MAX_SCALE = 4;
@@ -28,6 +30,11 @@
   let touchStart: { x: number; y: number; at: number; tx: number; ty: number } | null = null;
   let pinchStart: { distance: number; scale: number } | null = null;
   let mouseStart: { x: number; y: number; tx: number; ty: number } | null = null;
+  // 详情模式下面板默认展开，i 键或信息按钮切换
+  let showInfo = $state(true);
+
+  const currentImage = $derived($lightbox.images[$lightbox.index]);
+  const infoOpen = $derived(Boolean($lightbox.details) && showInfo);
 
   $effect(() => {
     if (!$lightbox.open) return;
@@ -125,6 +132,11 @@
     } else if (event.key === '0') {
       event.preventDefault();
       resetZoom();
+    } else if (event.key === 'i' || event.key === 'I') {
+      if ($lightbox.details) {
+        event.preventDefault();
+        showInfo = !showInfo;
+      }
     }
   }
 
@@ -275,7 +287,9 @@
 
 {#if $lightbox.open}
   <div
-    class="animate-fade-in fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm"
+    class="animate-fade-in fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4 backdrop-blur-sm {infoOpen
+      ? 'pb-28'
+      : ''}"
     role="dialog"
     aria-modal="true"
     aria-label="图片预览"
@@ -290,9 +304,11 @@
     <div class="relative z-10 flex max-h-full max-w-full flex-col items-center gap-3">
       <img
         bind:this={imageEl}
-        src={$lightbox.images[$lightbox.index]?.src}
+        src={currentImage?.src}
         alt={imageLabel($lightbox.index)}
-        class="max-h-[86vh] max-w-[92vw] rounded-lg object-contain shadow-2xl select-none"
+        class="{infoOpen
+          ? 'max-h-[50vh]'
+          : 'max-h-[86vh]'} max-w-[92vw] rounded-lg object-contain shadow-2xl select-none"
         style="transform: translate3d({swipeOffset +
           translateX}px, {translateY}px, 0) scale({scale});
                transition: {animating ? `transform ${ANIMATION_MS}ms ease-out` : 'none'};
@@ -314,6 +330,15 @@
       {#if $lightbox.images.length > 1}
         <div class="rounded-full bg-black/60 px-3 py-1 text-xs text-white/90">
           {$lightbox.index + 1} / {$lightbox.images.length}
+        </div>
+      {/if}
+      {#if infoOpen && currentImage}
+        <div class="w-full max-w-[min(56rem,92vw)]">
+          <EntryMediaDetails
+            src={currentImage.ref ?? currentImage.src}
+            onClose={closeLightbox}
+            onRemove={$lightbox.onRemove ? removeFromEntry : undefined}
+          />
         </div>
       {/if}
     </div>
@@ -378,6 +403,22 @@
     <div
       class="absolute right-4 bottom-4 z-20 flex items-center gap-1 rounded-full bg-black/60 p-1 text-white"
     >
+      {#if $lightbox.details}
+        <button
+          type="button"
+          class="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white/15 {showInfo
+            ? 'bg-white/15'
+            : ''}"
+          aria-label={showInfo ? '隐藏图片详情' : '显示图片详情'}
+          aria-pressed={showInfo}
+          onclick={() => (showInfo = !showInfo)}
+        >
+          <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path stroke-linecap="round" d="M12 11v5M12 8h.01" />
+          </svg>
+        </button>
+      {/if}
       <button
         type="button"
         class="flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-white/15 disabled:opacity-40"

@@ -8,7 +8,7 @@
   import { getMediaFileUrl } from '#lib/api/media.js';
   import type { MediaWithDiary } from '#lib/api/media.js';
   import { UploadQueue, createUploadJobId, type UploadJob } from '#lib/utils/uploadQueue.js';
-  import { openLightbox } from '#lib/stores/lightbox.js';
+  import { openLightbox, openMediaDetails } from '#lib/stores/lightbox.js';
   import { mediaAuth } from '#lib/utils/mediaAuth.js';
 
   let {
@@ -86,6 +86,107 @@
     } catch (e) {
       // ignore
     }
+  }
+
+  function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  /** 从正文中移除地址为 ref 的图片（Markdown 图片或内联 HTML img）。 */
+  function removeImageFromMarkdown(markdown: string, ref: string): string {
+    const esc = escapeRegExp(ref);
+    const markdownImage = new RegExp(`!\\[[^\\]]*\\]\\(\\s*<?${esc}>?(?:\\s+"[^"]*")?\\s*\\)`, 'g');
+    const htmlImage = new RegExp(`<img\\b[^>]*\\bsrc\\s*=\\s*["']${esc}["'][^>]*>`, 'gi');
+    return markdown.replace(markdownImage, '').replace(htmlImage, '');
+  }
+
+  /** 详情面板的"从正文移除"：按地址把图片从日记正文里删掉。 */
+  function removeFromEntry(ref: string) {
+    const current = content ?? '';
+    const next = removeImageFromMarkdown(current, ref);
+    if (next === current) return;
+    content = next;
+    onChange(next);
+  }
+
+  const INFO_ICON =
+    '<svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path stroke-linecap="round" d="M12 11v5M12 8h.01" /></svg>';
+
+  /**
+   * 预览里悬停图片时浮出"图片详情"按钮（data:/blob: 等不可管理的地址除外），
+   * 点击打开带图库详情的灯箱。预览 DOM 由 {@html} 重建，按钮随图片增删。
+   */
+  function imageInfoButtons(node: HTMLElement) {
+    let button: HTMLButtonElement | null = null;
+    let shownFor: HTMLImageElement | null = null;
+
+    function hide() {
+      button?.remove();
+      button = null;
+      shownFor = null;
+    }
+
+    function position(img: HTMLImageElement) {
+      if (!button) return;
+      const nodeRect = node.getBoundingClientRect();
+      const imgRect = img.getBoundingClientRect();
+      button.style.top = `${imgRect.top - nodeRect.top + node.scrollTop + 8}px`;
+      button.style.left = `${imgRect.left - nodeRect.left + imgRect.width - button.offsetWidth - 8}px`;
+    }
+
+    function show(img: HTMLImageElement) {
+      if (shownFor === img && button) {
+        position(img);
+        return;
+      }
+      hide();
+      const src = img.getAttribute('src') || '';
+      if (!src || /^(data|blob|uploading):/i.test(src) || img.dataset.uploading === 'true') return;
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = 'image-info-btn';
+      el.title = '图片详情';
+      el.setAttribute('aria-label', '图片详情');
+      el.innerHTML = INFO_ICON;
+      el.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        openMediaDetails(img, node, removeFromEntry);
+      });
+      node.appendChild(el);
+      button = el;
+      shownFor = img;
+      position(img);
+    }
+
+    function handleMouseOver(event: MouseEvent) {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (button && (target === button || button.contains(target))) return;
+      const img = target.closest('img');
+      if (img instanceof HTMLImageElement && node.contains(img)) {
+        show(img);
+      } else {
+        hide();
+      }
+    }
+
+    // {@html} 重建后旧图片脱离文档，按钮一起收起，悬停时再出现。
+    const observer = new MutationObserver(() => {
+      if (shownFor && !node.contains(shownFor)) hide();
+    });
+    observer.observe(node, { childList: true, subtree: true });
+    node.addEventListener('mouseover', handleMouseOver);
+    node.addEventListener('mouseleave', hide);
+
+    return {
+      destroy() {
+        observer.disconnect();
+        node.removeEventListener('mouseover', handleMouseOver);
+        node.removeEventListener('mouseleave', hide);
+        hide();
+      }
+    };
   }
 
   function insertTextAtCursor(textToInsert: string, cursorOffset: number = 0) {
@@ -408,7 +509,7 @@
   {/if}
 
   {#if !isFocused && content}
-    <div class="markdown-preview" use:mediaAuth onclick={handlePreviewClick}>
+    <div class="markdown-preview" use:mediaAuth use:imageInfoButtons onclick={handlePreviewClick}>
       {@html renderMarkdown(content)}
     </div>
   {:else if !isFocused && !content && emptyStatePrompt}
@@ -697,5 +798,27 @@
     border: 0;
     padding: 0;
     cursor: text;
+  }
+
+  /* 预览图片悬停浮出的详情按钮（由 action 动态创建，需要 global 选择器） */
+  :global(.image-info-btn) {
+    position: absolute;
+    z-index: 10;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.55);
+    color: #fff;
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+
+  :global(.image-info-btn:hover) {
+    background: rgb(0 0 0 / 0.8);
   }
 </style>

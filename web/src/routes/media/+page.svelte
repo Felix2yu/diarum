@@ -16,7 +16,8 @@
     type MediaWithDiary
   } from '#lib/api/media.js';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
-  import { formatDisplayDate, formatTime } from '#lib/utils/date.js';
+  import MediaDetails from '#lib/components/media/MediaDetails.svelte';
+  import { formatDisplayDate } from '#lib/utils/date.js';
   import { openLightbox } from '#lib/stores/lightbox.js';
 
   let mediaList: MediaWithDiary[] = [];
@@ -229,11 +230,6 @@
     showToast(`已移入回收站 ${result.deleted} 项`);
   }
 
-  function goToDiary(date: string) {
-    closeModal();
-    goto(resolve('/diary/[date]', { date: date }));
-  }
-
   function openMediaLightbox(media: MediaWithDiary) {
     openLightbox({
       src: getMediaDisplayUrl(media),
@@ -266,6 +262,22 @@
     <span slot="subtitle" class="text-sm text-muted-foreground">
       {#if !loading}({totalItems}){/if}
     </span>
+    <a
+      slot="actions"
+      href={resolve('/map')}
+      class="rounded-lg p-2 text-foreground/70 transition-colors duration-200 hover:bg-muted/50 hover:text-foreground"
+      title="照片地图"
+      aria-label="照片地图"
+    >
+      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="2"
+          d="M9 20l-5.4-2.7A1 1 0 013 16.4V5.6a1 1 0 011.4-.9L9 7m0 13l6-3m-6 3V7m6 10l4.6 2.3a1 1 0 001.4-.9V7.6a1 1 0 00-.6-.9L15 4m0 13V4m0 0L9 7"
+        />
+      </svg>
+    </a>
   </PageHeader>
 
   <!-- Main Content -->
@@ -570,46 +582,7 @@
         </button>
 
         <!-- Info -->
-        <div class="space-y-3 text-sm">
-          <div class="flex items-center justify-between border-b border-border/30 py-2">
-            <span class="text-muted-foreground">上传时间</span>
-            <span class="text-foreground">
-              {formatDisplayDate(selectedMedia.created || '')}
-              {formatTime(selectedMedia.created || '')}
-            </span>
-          </div>
-
-          {#if viewMode === 'trash' && selectedMedia.deleted_at}
-            <div class="flex items-center justify-between border-b border-border/30 py-2">
-              <span class="text-muted-foreground">删除时间</span>
-              <span class="text-foreground">
-                {formatDisplayDate(selectedMedia.deleted_at)}
-                {formatTime(selectedMedia.deleted_at)}
-              </span>
-            </div>
-          {/if}
-
-          {#if selectedMedia.expand?.diary && selectedMedia.expand.diary.length > 0}
-            <div class="border-b border-border/30 py-2">
-              <span class="text-muted-foreground">关联日记</span>
-              <div class="mt-2 flex flex-wrap gap-2">
-                {#each selectedMedia.expand.diary as diary (diary.id)}
-                  <button
-                    onclick={() => goToDiary(diary.date.split(' ')[0])}
-                    class="rounded bg-primary/10 px-2 py-1 text-sm text-primary transition-colors hover:bg-primary/20"
-                  >
-                    {diary.date?.split(' ')[0]}
-                  </button>
-                {/each}
-              </div>
-            </div>
-          {:else}
-            <div class="flex items-center justify-between border-b border-border/30 py-2">
-              <span class="text-muted-foreground">关联日记</span>
-              <span class="text-muted-foreground/60">未关联</span>
-            </div>
-          {/if}
-        </div>
+        <MediaDetails item={selectedMedia} onClose={closeModal} />
       </div>
 
       <!-- Modal Footer -->

@@ -283,6 +283,29 @@
                 </a>
 
                 <a
+                  href={resolve('/map')}
+                  class="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-all duration-200 hover:bg-muted/70"
+                  onclick={() => (sidebarOpen = false)}
+                >
+                  <div
+                    class="rounded-md bg-orange-500/10 p-1.5 text-orange-500 transition-colors group-hover:bg-orange-500/20"
+                  >
+                    <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                        stroke-width="2"
+                        d="M9 20l-5.4-2.7A1 1 0 013 16.4V5.6a1 1 0 011.4-.9L9 7m0 13l6-3m-6 3V7m6 10l4.6 2.3a1 1 0 001.4-.9V7.6a1 1 0 00-.6-.9L15 4m0 13V4m0 0L9 7"
+                      />
+                    </svg>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-medium text-foreground">地图</div>
+                    <div class="truncate text-[10px] text-muted-foreground">查看照片位置</div>
+                  </div>
+                </a>
+
+                <a
                   href={resolve('/settings')}
                   class="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-all duration-200 hover:bg-muted/70"
                   onclick={() => (sidebarOpen = false)}

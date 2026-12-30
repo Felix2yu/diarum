@@ -484,7 +484,8 @@ func createSchema(db *sql.DB) error {
 		`CREATE INDEX IF NOT EXISTS idx_push_subscriptions_owner ON push_subscriptions(owner)`,
 		`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(1, datetime('now'))`,
 	}
-	for _, statement := range statements {
+	// 照片位置记录随媒体表一并建立，见 media_location.go。
+	for _, statement := range append(statements, mediaLocationSchema...) {
 		if _, err := db.Exec(statement); err != nil {
 			return err
 		}

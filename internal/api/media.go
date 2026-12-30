@@ -1,6 +1,9 @@
 package api
 
 import (
+	"context"
+	"database/sql"
+	"errors"
 	"io"
 	"mime"
 	"net/http"
@@ -138,6 +141,19 @@ func RegisterMediaRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middl
 		return c.JSON(http.StatusOK, media)
 	})
 
+	// 按图片在日记正文中的地址查图库详情：存储图片或外链图片。
+	group.GET("/lookup", func(c *echo.Context) error {
+		user := auth.CurrentUser(c)
+		item, err := s.LookupGalleryItem(user.ID, c.QueryParam("url"))
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return notFound("Media not found")
+			}
+			return serverError("Failed to look up media", err)
+		}
+		return c.JSON(http.StatusOK, item)
+	})
+
 	group.POST("", func(c *echo.Context) error {
 		user := auth.CurrentUser(c)
 		file, header, err := c.Request().FormFile("file")
@@ -174,6 +190,14 @@ func RegisterMediaRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middl
 		if err := s.SaveUploadedMedia(media, file); err != nil {
 			_ = s.DeleteMedia(media.ID, user.ID)
 			return serverError("Failed to save media file", err)
+		}
+		// 新上传的照片立即读取位置，其余照片交给后台的 Locator 扫描。
+		if imaging.HasMetadata(filename) {
+			go func() {
+				if err := s.LocateMedia(context.Background(), media); err != nil {
+					logger.Warn("[Media] reading location of %s failed: %v", media.ID, err)
+				}
+			}()
 		}
 		return c.JSON(http.StatusOK, media)
 	})
