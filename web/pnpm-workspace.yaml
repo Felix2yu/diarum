@@ -7,10 +7,15 @@ packages:
 # resolved 版本，挪到这里让 pnpm 的 --frozen-lockfile 能对上同一份解析结果。
 # cookie 例外：SvelteKit 3 需要具名 ESM 导出（parseCookie/serialize），0.7.x 是 CJS 且
 # 无该导出，prerender 阶段会报 "parseCookie is not a function"；2.x 同样是修好 CVE 的版本。
+# minimatch：7–10.x 无回移补丁（Dependabot 只认 11.0.1/11.0.8/11.0.25），统一抬到 11；
+# 消费方（glob / eslint / typescript-estree / filelist）全部走命名导出，11 的 CJS 形状兼容。
 overrides:
   cookie: ^2.0.1
-  fast-uri: ^3.1.7
+  fast-uri: ^3.1.9
   brace-expansion: ^5.0.9
+  minimatch: ^11.0.25
+  terser: ^5.51.3
+  serialize-javascript: ^7.1.3
 
 # typescript 已回退到 6：TS7 为主入口仅暴露版本号的原生 tsgo 包，没有 ts.sys /
 # readConfigFile，kit 的 write_tsconfig 与 svelte-check 均不可用。
