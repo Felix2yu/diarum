@@ -65,7 +65,7 @@ func FetchFromQWeather(city string, lat, lon float64, date string) (*WeatherResu
 		qweatherHost(), lon, lat, qweatherAPIKey,
 	)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	resp, err := client.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("qweather request failed: %w", err)
@@ -76,7 +76,7 @@ func FetchFromQWeather(city string, lat, lon float64, date string) (*WeatherResu
 		return nil, fmt.Errorf("qweather returned status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 	if err != nil {
 		return nil, fmt.Errorf("qweather read failed: %w", err)
 	}

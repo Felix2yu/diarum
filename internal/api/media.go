@@ -302,9 +302,9 @@ func serveMediaVariant(c *echo.Context, s *store.Store, media *store.Media, vari
 		if err != nil {
 			break
 		}
-		defer f.Close()
 		c.Response().Header().Set("Cache-Control", "private, max-age=604800")
 		http.ServeContent(c.Response(), c.Request(), fi.Name(), fi.ModTime(), f)
+		f.Close()
 		return nil
 	}
 

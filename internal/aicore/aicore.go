@@ -16,6 +16,12 @@ import (
 	"time"
 )
 
+// maxAPIResponseBytes 上游 AI 响应体读取上限，防止异常响应把内存撑爆。
+const maxAPIResponseBytes = 16 << 20
+
+// aicoreHTTPClient 复用连接池，AI 调用不再每次新建 http.Client。
+var aicoreHTTPClient = &http.Client{Timeout: 5 * time.Minute}
+
 // Polishing mode constants.
 const (
 	ModeMedium = "medium"
@@ -95,14 +101,14 @@ func ChatComplete(ctx context.Context, cfg AIConfig, messages []ChatMessage, str
 	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 5 * time.Minute}
+	client := aicoreHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("AI request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		bodyText, _ := io.ReadAll(resp.Body)
+		bodyText, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		return "", fmt.Errorf("AI returned status %d: %s", resp.StatusCode, string(bodyText))
 	}
 
@@ -123,8 +129,15 @@ func ChatComplete(ctx context.Context, cfg AIConfig, messages []ChatMessage, str
 }
 
 // Transcribe sends audio to the upstream speech-to-text endpoint and returns
-// the transcribed text.
+// the transcribed text. The audio is provided as bytes for callers that already
+// hold it; streaming callers should use TranscribeStream.
 func Transcribe(ctx context.Context, cfg AIConfig, audio []byte, filename, contentType, language, model, prompt string) (string, error) {
+	return TranscribeStream(ctx, cfg, bytes.NewReader(audio), filename, contentType, language, model, prompt)
+}
+
+// TranscribeStream 与 Transcribe 相同，但从 io.Reader 边读边以 multipart 流式
+// 上传，避免把整段音频先拼进内存缓冲再发给上游。
+func TranscribeStream(ctx context.Context, cfg AIConfig, audio io.Reader, filename, contentType, language, model, prompt string) (string, error) {
 	if !cfg.Enabled || cfg.APIKey == "" || cfg.BaseURL == "" {
 		return "", errors.New("speech recognition is not configured")
 	}
@@ -134,51 +147,33 @@ func Transcribe(ctx context.Context, cfg AIConfig, audio []byte, filename, conte
 	baseURL := strings.TrimSuffix(cfg.BaseURL, "/")
 	transcribeURL := baseURL + "/v1/audio/transcriptions"
 
-	var requestBody bytes.Buffer
-	boundary := "diarum-boundary-" + fmt.Sprintf("%d", time.Now().UnixNano())
-	writer := multipart.NewWriter(&requestBody)
-	if err := writer.SetBoundary(boundary); err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	if err := writer.WriteField("model", model); err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	if language != "" {
-		if err := writer.WriteField("language", language); err != nil {
-			return "", fmt.Errorf("build request: %w", err)
-		}
-	}
-	if prompt != "" {
-		if err := writer.WriteField("prompt", prompt); err != nil {
-			return "", fmt.Errorf("build request: %w", err)
-		}
-	}
-	if err := writer.WriteField("response_format", "json"); err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	if err := writer.WriteField("temperature", "0"); err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
 	origName := filename
 	if origName == "" {
 		origName = "audio.webm"
-	}
-	part, err := writer.CreateFormFile("file", origName)
-	if err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	if _, err := part.Write(audio); err != nil {
-		return "", fmt.Errorf("build request: %w", err)
-	}
-	if err := writer.Close(); err != nil {
-		return "", fmt.Errorf("build request: %w", err)
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Minute)
 	defer cancel()
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transcribeURL, &requestBody)
+	pr, pw := io.Pipe()
+	writer := multipart.NewWriter(pw)
+	boundary := "diarum-boundary-" + fmt.Sprintf("%d", time.Now().UnixNano())
+	if err := writer.SetBoundary(boundary); err != nil {
+		_ = pw.CloseWithError(err)
+		_ = pr.Close()
+		return "", fmt.Errorf("build request: %w", err)
+	}
+	go func() {
+		if err := writeTranscribeForm(writer, audio, origName, model, language, prompt); err != nil {
+			_ = pw.CloseWithError(err)
+			return
+		}
+		_ = pw.Close()
+	}()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, transcribeURL, pr)
 	if err != nil {
+		_ = pr.CloseWithError(err)
 		return "", fmt.Errorf("create speech request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
@@ -187,14 +182,14 @@ func Transcribe(ctx context.Context, cfg AIConfig, audio []byte, filename, conte
 		req.Header.Set("X-Upload-Content-Type", contentType)
 	}
 
-	client := &http.Client{Timeout: 5 * time.Minute}
-	resp, err := client.Do(req)
+	resp, err := aicoreHTTPClient.Do(req)
 	if err != nil {
+		_ = pr.CloseWithError(err)
 		return "", fmt.Errorf("speech request failed: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		bodyText, _ := io.ReadAll(resp.Body)
+		bodyText, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		return "", fmt.Errorf("speech provider returned status %d: %s", resp.StatusCode, string(bodyText))
 	}
 
@@ -205,4 +200,35 @@ func Transcribe(ctx context.Context, cfg AIConfig, audio []byte, filename, conte
 		return "", fmt.Errorf("decode speech response: %w", err)
 	}
 	return transcript.Text, nil
+}
+
+// writeTranscribeForm 写出转写请求的 multipart 表单并关闭 writer。
+func writeTranscribeForm(w *multipart.Writer, audio io.Reader, origName, model, language, prompt string) error {
+	if err := w.WriteField("model", model); err != nil {
+		return err
+	}
+	if language != "" {
+		if err := w.WriteField("language", language); err != nil {
+			return err
+		}
+	}
+	if prompt != "" {
+		if err := w.WriteField("prompt", prompt); err != nil {
+			return err
+		}
+	}
+	if err := w.WriteField("response_format", "json"); err != nil {
+		return err
+	}
+	if err := w.WriteField("temperature", "0"); err != nil {
+		return err
+	}
+	part, err := w.CreateFormFile("file", origName)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(part, audio); err != nil {
+		return err
+	}
+	return w.Close()
 }

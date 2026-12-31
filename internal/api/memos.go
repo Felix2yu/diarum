@@ -10,6 +10,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -585,14 +586,41 @@ func removeMemosBlockFromContent(content, memoID string) (string, bool) {
 	return content, false
 }
 
+// memoRegexpCache 按 memoID 缓存按需编译的正则，避免每次同步都重新 Compile；
+// 设容量上限，超过时整体清空（memo 数量增长时不会无限驻留）。
+var (
+	memoRegexpMu    sync.Mutex
+	memoRegexpCache = make(map[string]*regexp.Regexp)
+)
+
+const memoRegexpCacheLimit = 256
+
+func cachedMemoRegexp(key string, build func() *regexp.Regexp) *regexp.Regexp {
+	memoRegexpMu.Lock()
+	defer memoRegexpMu.Unlock()
+	if re, ok := memoRegexpCache[key]; ok {
+		return re
+	}
+	if len(memoRegexpCache) >= memoRegexpCacheLimit {
+		clear(memoRegexpCache)
+	}
+	re := build()
+	memoRegexpCache[key] = re
+	return re
+}
+
 func memosBlockRegexp(memoID string) *regexp.Regexp {
-	quoted := regexp.QuoteMeta(memosMarker(memoID))
-	return regexp.MustCompile(`(?s)\n*<!-- DIARUM:MEMOS:BEGIN[^>]*` + quoted + `[^>]*-->.*?<!-- DIARUM:MEMOS:END[^>]*` + quoted + `[^>]*-->\n*`)
+	return cachedMemoRegexp("md:"+memoID, func() *regexp.Regexp {
+		quoted := regexp.QuoteMeta(memosMarker(memoID))
+		return regexp.MustCompile(`(?s)\n*<!-- DIARUM:MEMOS:BEGIN[^>]*` + quoted + `[^>]*-->.*?<!-- DIARUM:MEMOS:END[^>]*` + quoted + `[^>]*-->\n*`)
+	})
 }
 
 func memosHTMLBlockRegexp(memoID string) *regexp.Regexp {
-	quotedID := regexp.QuoteMeta(html.EscapeString(memoID))
-	return regexp.MustCompile(`(?s)\n*<hr>.*?Memo ID:\s*` + quotedID + `.*?<hr>\n*`)
+	return cachedMemoRegexp("html:"+memoID, func() *regexp.Regexp {
+		quotedID := regexp.QuoteMeta(html.EscapeString(memoID))
+		return regexp.MustCompile(`(?s)\n*<hr>.*?Memo ID:\s*` + quotedID + `.*?<hr>\n*`)
+	})
 }
 
 func memosMarker(memoID string) string {

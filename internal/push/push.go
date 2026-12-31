@@ -20,6 +20,9 @@ import (
 	"github.com/songtianlun/diarum/internal/store"
 )
 
+// pushHTTPClient 复用连接池，避免每次推送新建 client。
+var pushHTTPClient = &http.Client{Timeout: 15 * time.Second}
+
 // SubscriberEmail is the fallback "sub" claim used in the VAPID JWT token when
 // no usable deployment hostname or override is available. It is a bare e-mail
 // (webpush-go adds the "mailto:" scheme). Apple's Web Push service rejects
@@ -216,7 +219,7 @@ func normalizeSubjectForScheme(sub string) string {
 // SendNotification sends a push notification to all subscriptions owned by the user.
 // Subscriptions that return 410 Gone are removed from the store.
 func (s *Sender) SendNotification(owner, title, body string) error {
-	return s.SendNotificationWithClient(owner, title, body, &http.Client{Timeout: 15 * time.Second})
+	return s.SendNotificationWithClient(owner, title, body, pushHTTPClient)
 }
 
 // SendNotificationWithClient is SendNotification with an explicit HTTP client

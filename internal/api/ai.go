@@ -23,6 +23,12 @@ import (
 	"github.com/songtianlun/diarum/internal/store"
 )
 
+// maxAPIResponseBytes 上游 AI 响应体读取上限。
+const maxAPIResponseBytes = 16 << 20
+
+// apiAIHTTPClient 复用连接池，AI 请求不再每次新建 http.Client。
+var apiAIHTTPClient = &http.Client{Timeout: 5 * time.Minute}
+
 type modelInfo struct {
 	ID      string `json:"id"`
 	Object  string `json:"object"`
@@ -234,12 +240,6 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		}
 		defer src.Close()
 
-		// Read file content into memory for proxying (audio files are typically small)
-		audioBytes, err := io.ReadAll(src)
-		if err != nil {
-			return badRequest("Failed to read audio file", err)
-		}
-
 		// Let the request override language / prompt if provided
 		if overrideLang := strings.TrimSpace(c.FormValue("language")); overrideLang != "" {
 			language = overrideLang
@@ -257,7 +257,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		if origName == "" {
 			origName = "audio.webm"
 		}
-		text, err := aicore.Transcribe(ctx, cfg, audioBytes, origName, file.Header.Get("Content-Type"), language, model, prompt)
+		text, err := aicore.TranscribeStream(ctx, cfg, src, origName, file.Header.Get("Content-Type"), language, model, prompt)
 		if err != nil {
 			return serverError("Speech recognition failed", err)
 		}
@@ -735,7 +735,7 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		req.Header.Set("Authorization", "Bearer "+apiKey)
 		req.Header.Set("Content-Type", "application/json")
 
-		client := &http.Client{Timeout: 5 * time.Minute}
+		client := apiAIHTTPClient
 		resp, err := client.Do(req)
 		if err != nil {
 			return serverError("AI request failed", err)
@@ -903,13 +903,13 @@ func fetchModels(baseURL, apiKey string) ([]modelInfo, error) {
 	}
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := (&http.Client{}).Do(req)
+	resp, err := apiAIHTTPClient.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		return nil, fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
 	}
 	var modelsResp modelsResponse

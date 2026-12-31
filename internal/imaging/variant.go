@@ -36,9 +36,10 @@ var presetVariants = map[string]Variant{
 }
 
 const (
-	maxSourceBytes = 60 * 1024 * 1024
-	minVariantSide = 16
-	maxVariantSide = 1600
+	maxSourceBytes  = 60 * 1024 * 1024
+	maxSourcePixels = 40_000_000 // 约 40MP：解码为 RGBA 约 160MB，超过直接拒绝，防解压炸弹
+	minVariantSide  = 16
+	maxVariantSide  = 1600
 )
 
 // ResolveVariant 解析预设变体名（thumb / medium）。
@@ -85,7 +86,9 @@ func Generate(reader io.Reader, variant Variant) (*Result, error) {
 		return nil, fmt.Errorf("source image exceeds %d bytes", maxSourceBytes)
 	}
 
-	src, format, err := image.Decode(bytes.NewReader(data))
+	// 先查元数据：像素数过大的图解码为 RGBA 会占用 width*height*4 字节，
+	// 必须在上限内才落进 image.Decode，避免畸形大图/解压炸弹把内存打爆。
+	cfg, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("decode image: %w", err)
 	}
@@ -93,12 +96,21 @@ func Generate(reader io.Reader, variant Variant) (*Result, error) {
 	if format == "gif" || format == "webp" {
 		return nil, fmt.Errorf("variant unsupported for %s", format)
 	}
+	if cfg.Width <= 0 || cfg.Height <= 0 || int64(cfg.Width)*int64(cfg.Height) > maxSourcePixels {
+		return nil, fmt.Errorf("source image too large: %dx%d (limit %d pixels)", cfg.Width, cfg.Height, maxSourcePixels)
+	}
+
+	src, format, err := image.Decode(bytes.NewReader(data))
+	if err != nil {
+		return nil, fmt.Errorf("decode image: %w", err)
+	}
 
 	orientation := 1
 	if format == "jpeg" {
 		orientation = jpegOrientation(data)
 	}
-	scaled := scaleWithin(orient(src, orientation), variant.Width, variant.Height)
+	// 先缩小再按 EXIF 方向烘焙旋转：orient 会复制一份整图，放在缩小后做只占几百 KB。
+	scaled := orient(scaleWithin(src, variant.Width, variant.Height), orientation)
 
 	switch format {
 	case "png":

@@ -19,6 +19,15 @@ import (
 	"github.com/songtianlun/diarum/internal/store"
 )
 
+// maxAPIResponseBytes 聊天/模型响应体读取上限。
+const maxAPIResponseBytes = 16 << 20
+
+// 复用连接池：长推理请求用 5 分钟窗口，其它聊天调用 30 秒。
+var (
+	chatHTTPClient      = &http.Client{Timeout: 5 * time.Minute}
+	chatQuickHTTPClient = &http.Client{Timeout: 30 * time.Second}
+)
+
 const (
 	maxToolRounds          = 4
 	maxContextBudgetRunes  = 24000
@@ -1026,7 +1035,7 @@ func (s *ChatService) callStreamingAPI(ctx context.Context, baseURL, apiKey, mod
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
 
-	client := &http.Client{Timeout: 5 * time.Minute}
+	client := chatHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to send request: %w", err)
@@ -1034,7 +1043,7 @@ func (s *ChatService) callStreamingAPI(ctx context.Context, baseURL, apiKey, mod
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		return "", fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
 	}
 
@@ -1072,7 +1081,7 @@ func (s *ChatService) callAPIWithTools(ctx context.Context, baseURL, apiKey, mod
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
 
-	client := &http.Client{Timeout: 5 * time.Minute}
+	client := chatHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to send request: %w", err)
@@ -1080,7 +1089,7 @@ func (s *ChatService) callAPIWithTools(ctx context.Context, baseURL, apiKey, mod
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		bodyStr := string(body)
 		// Some OpenAI-compatible models/relays reject `tools` with 400/422.
 		// Fall back cleanly without tools so grounded pre-fetched context still works.
@@ -1481,7 +1490,7 @@ Use the same language as the user's message.`,
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := chatQuickHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", fmt.Errorf("failed to send request: %w", err)
@@ -1489,7 +1498,7 @@ Use the same language as the user's message.`,
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		return "", fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
 	}
 

@@ -1717,11 +1717,11 @@ func (s *Store) UpdateDiaryByID(id, owner string, p DiaryPatch) (*Diary, error) 
 func (s *Store) resolveBatchTargets(owner string, t BatchTargets) ([]string, error) {
 	seen := make(map[string]struct{})
 	ids := make([]string, 0)
-	add := func(ds []*Diary) {
-		for _, d := range ds {
-			if _, ok := seen[d.ID]; !ok {
-				seen[d.ID] = struct{}{}
-				ids = append(ids, d.ID)
+	add := func(found []string) {
+		for _, id := range found {
+			if _, ok := seen[id]; !ok {
+				seen[id] = struct{}{}
+				ids = append(ids, id)
 			}
 		}
 	}
@@ -1740,38 +1740,101 @@ func (s *Store) resolveBatchTargets(owner string, t BatchTargets) ([]string, err
 	if t.DateRange != nil {
 		start := strings.TrimSpace(t.DateRange.Start) + " 00:00:00.000Z"
 		end := strings.TrimSpace(t.DateRange.End) + " 23:59:59.999Z"
-		ds, err := s.ListDiaries(owner, start, end, "date", 10000)
+		found, err := s.ListDiaryIDs(owner, start, end)
 		if err != nil {
 			return nil, err
 		}
-		add(ds)
+		add(found)
 		return ids, nil
 	}
 	if t.Tag != "" {
-		ds, err := s.ListDiariesByTag(owner, t.Tag)
+		found, err := s.ListDiaryIDsByTag(owner, t.Tag)
 		if err != nil {
 			return nil, err
 		}
-		add(ds)
+		add(found)
 		return ids, nil
 	}
 	if t.Scenario != "" {
-		ds, err := s.SearchDiaries(owner, "", t.Scenario, 10000)
+		found, err := s.SearchDiaryIDs(owner, "", t.Scenario, 10000)
 		if err != nil {
 			return nil, err
 		}
-		add(ds)
+		add(found)
 		return ids, nil
 	}
 	if t.Query != "" {
-		ds, err := s.SearchDiaries(owner, t.Query, "", 10000)
+		found, err := s.SearchDiaryIDs(owner, t.Query, "", 10000)
 		if err != nil {
 			return nil, err
 		}
-		add(ds)
+		add(found)
 		return ids, nil
 	}
 	return ids, nil
+}
+
+// queryIDs 执行只返回 id 列的查询，避免为拿到 ID 而把正文一起读进内存。
+func (s *Store) queryIDs(query string, args ...any) ([]string, error) {
+	rows, err := s.DB.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := make([]string, 0)
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
+// ListDiaryIDs 返回日期范围内（start/end 可为空）的日记 ID，供批量操作解析目标用。
+func (s *Store) ListDiaryIDs(owner, start, end string) ([]string, error) {
+	query := `SELECT id FROM diaries WHERE owner = ?`
+	args := []any{owner}
+	if start != "" {
+		query += ` AND date >= ?`
+		args = append(args, start)
+	}
+	if end != "" {
+		query += ` AND date <= ?`
+		args = append(args, end)
+	}
+	query += ` ORDER BY date DESC`
+	return s.queryIDs(query, args...)
+}
+
+// SearchDiaryIDs 与 SearchDiaries 条件一致，但只查 ID 列。
+func (s *Store) SearchDiaryIDs(owner, query, scenario string, limit int) ([]string, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	where := "WHERE owner = ?"
+	args := []any{owner}
+	if query != "" {
+		searchPattern := "%" + query + "%"
+		where += " AND (content LIKE ? OR tags LIKE ?)"
+		args = append(args, searchPattern, searchPattern)
+	}
+	if scenario != "" {
+		where += " AND scenarios LIKE ?"
+		args = append(args, "%\""+scenario+"\"%")
+	}
+	args = append(args, limit)
+	return s.queryIDs(`SELECT id FROM diaries `+where+` ORDER BY date DESC LIMIT ?`, args...)
+}
+
+// ListDiaryIDsByTag 返回带指定标签的日记 ID。
+func (s *Store) ListDiaryIDsByTag(owner, tag string) ([]string, error) {
+	tag = strings.TrimSpace(tag)
+	if tag == "" {
+		return []string{}, nil
+	}
+	return s.queryIDs(`SELECT d.id FROM diaries d, json_each(d.tags) j WHERE d.owner = ? AND j.value = ? ORDER BY d.date DESC`, owner, tag)
 }
 
 // BatchUpdateDiaries applies one patch to many diaries in a single transaction.

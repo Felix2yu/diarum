@@ -44,7 +44,7 @@ func FetchWeatherFromOpenMeteo(city string, lat, lon float64, date string) (*Wea
 		)
 	}
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	resp, err := client.Get(url)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch weather: %w", err)
@@ -55,7 +55,7 @@ func FetchWeatherFromOpenMeteo(city string, lat, lon float64, date string) (*Wea
 		return nil, fmt.Errorf("open-meteo returned status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}

@@ -14,6 +14,12 @@ import (
 	"github.com/songtianlun/diarum/internal/logger"
 )
 
+// maxWeatherResponseBytes 上游天气响应的大小上限，防止异常响应把内存撑爆。
+const maxWeatherResponseBytes = 4 << 20
+
+// weatherHTTPClient 复用同一个 Transport/连接池，避免每次天气请求新建 client。
+var weatherHTTPClient = &http.Client{Timeout: 10 * time.Second}
+
 // Service provides weather data from Open-Meteo API
 type Service struct {
 	cityCoords map[string][2]float64
@@ -88,7 +94,7 @@ func searchQWeather(query string) ([]CityInfo, error) {
 }
 
 func searchQwRequest(apiURL string) ([]CityInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	resp, err := client.Get(apiURL)
 	if err != nil {
 		return nil, fmt.Errorf("QWeather geo request failed: %w", err)
@@ -98,7 +104,7 @@ func searchQwRequest(apiURL string) ([]CityInfo, error) {
 }
 
 func searchQwRequestBearer(apiURL, token string) ([]CityInfo, error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	req, err := http.NewRequestWithContext(context.Background(), "GET", apiURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("QWeather geo request failed: %w", err)
@@ -113,7 +119,7 @@ func searchQwRequestBearer(apiURL, token string) ([]CityInfo, error) {
 }
 
 func parseQwSearchResponse(resp *http.Response) ([]CityInfo, error) {
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 	if err != nil {
 		return nil, fmt.Errorf("QWeather geo read failed: %w", err)
 	}
@@ -153,7 +159,7 @@ func searchOpenMeteo(query string) ([]CityInfo, error) {
 		url.QueryEscape(query),
 	)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	req, err := http.NewRequestWithContext(context.Background(), "GET", apiURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
@@ -170,7 +176,7 @@ func searchOpenMeteo(query string) ([]CityInfo, error) {
 		return nil, fmt.Errorf("geocoding API returned status %d", resp.StatusCode)
 	}
 
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 	if err != nil {
 		return nil, fmt.Errorf("failed to read geocoding response: %w", err)
 	}
@@ -230,7 +236,7 @@ func reverseGeocode(lat, lon float64) ([]CityInfo, error) {
 		lat, lon,
 	)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 
 	// Retry up to 3 times for rate limiting (429) and server errors (5xx)
 	var lastErr error
@@ -251,7 +257,7 @@ func reverseGeocode(lat, lon float64) ([]CityInfo, error) {
 			continue
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 		resp.Body.Close()
 		if err != nil {
 			lastErr = fmt.Errorf("failed to read Nominatim response: %w", err)
@@ -462,7 +468,7 @@ func geocodeWithQWeather(city string) (lat, lon float64, err error) {
 }
 
 func qwGeoRequest(apiURL string) (lat, lon float64, err error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	resp, err := client.Get(apiURL)
 	if err != nil {
 		return 0, 0, fmt.Errorf("QWeather geo request failed: %w", err)
@@ -472,7 +478,7 @@ func qwGeoRequest(apiURL string) (lat, lon float64, err error) {
 }
 
 func qwGeoRequestBearer(apiURL, token string) (lat, lon float64, err error) {
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 	req, err := http.NewRequestWithContext(context.Background(), "GET", apiURL, nil)
 	if err != nil {
 		return 0, 0, fmt.Errorf("QWeather geo request failed: %w", err)
@@ -487,7 +493,7 @@ func qwGeoRequestBearer(apiURL, token string) (lat, lon float64, err error) {
 }
 
 func parseQwGeoResponse(resp *http.Response) (lat, lon float64, err error) {
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 	if err != nil {
 		return 0, 0, fmt.Errorf("QWeather geo read failed: %w", err)
 	}
@@ -525,7 +531,7 @@ func geocodeWithOpenMeteo(city string) (lat, lon float64, err error) {
 		url.QueryEscape(city),
 	)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
@@ -545,7 +551,7 @@ func geocodeWithOpenMeteo(city string) (lat, lon float64, err error) {
 			continue
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 		resp.Body.Close()
 		if err != nil {
 			lastErr = fmt.Errorf("failed to read geocoding response: %w", err)
@@ -584,7 +590,7 @@ func geocodeWithNominatim(city string) (lat, lon float64, err error) {
 		url.QueryEscape(city),
 	)
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	client := weatherHTTPClient
 
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
@@ -604,7 +610,7 @@ func geocodeWithNominatim(city string) (lat, lon float64, err error) {
 			continue
 		}
 
-		body, err := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxWeatherResponseBytes))
 		resp.Body.Close()
 		if err != nil {
 			lastErr = fmt.Errorf("failed to read Nominatim response: %w", err)

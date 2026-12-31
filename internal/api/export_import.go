@@ -183,11 +183,23 @@ func handleExport(c *echo.Context, s *store.Store) error {
 	if req.DateRange == "" {
 		req.DateRange = "3m"
 	}
-	buf, stats, err := BuildExportZip(s, userID, req)
+	// 先流式写临时文件：统计信息要写进响应头，而整包 ZIP 留在内存会随数据量爆炸。
+	tmp, err := os.CreateTemp("", "diarum-export-*.zip")
+	if err != nil {
+		return serverError("Failed to export", err)
+	}
+	defer func() {
+		tmp.Close()
+		os.Remove(tmp.Name())
+	}()
+	stats, err := WriteExportZip(s, userID, req, tmp)
 	if err != nil {
 		if isValidation(err) {
 			return badRequest(err.Error(), nil)
 		}
+		return serverError("Failed to export", err)
+	}
+	if _, err := tmp.Seek(0, io.SeekStart); err != nil {
 		return serverError("Failed to export", err)
 	}
 	statsJSON, _ := json.Marshal(stats)
@@ -196,22 +208,33 @@ func handleExport(c *echo.Context, s *store.Store) error {
 	c.Response().Header().Set("X-Export-Stats", string(statsJSON))
 	c.Response().Header().Set("Access-Control-Expose-Headers", "X-Export-Stats")
 	c.Response().WriteHeader(http.StatusOK)
-	_, _ = c.Response().Write(buf.Bytes())
-	return nil
+	_, err = io.Copy(c.Response(), tmp)
+	return err
 }
 
-// BuildExportZip creates a ZIP archive of the user's data and returns it as a buffer.
+// BuildExportZip 把导出包整份放进内存返回，供后台备份调度器与测试使用；
+// HTTP 下载走 WriteExportZip 流式写盘/写响应。
 func BuildExportZip(s *store.Store, userID string, req ExportRequest) (*bytes.Buffer, exportStats, error) {
+	var buf bytes.Buffer
+	stats, err := WriteExportZip(s, userID, req, &buf)
+	return &buf, stats, err
+}
+
+// WriteExportZip 把用户的日记、媒体与对话打包成 ZIP 流式写入 w：
+// 清单直接编码进 zip 条目，媒体文件边读边写，不再整份读入内存。
+func WriteExportZip(s *store.Store, userID string, req ExportRequest, out io.Writer) (exportStats, error) {
 	startDate, endDate, err := calculateDateRange(req)
 	if err != nil {
-		return nil, exportStats{}, err
+		return exportStats{}, err
 	}
 	stats := exportStats{DateRangeType: req.DateRange, StartDate: startDate.Format(time.DateOnly), EndDate: endDate.Format(time.DateOnly), FailedItems: make([]exportFailedItem, 0)}
 
-	allDiaries, _ := s.ListDiaries(userID, "", "", "-date", 0)
+	// 日期条件下推到 SQL：只加载本次要导出的日记，避免全库载入后再在 Go 里过滤。
+	startStr, endStr := startDate.Format(time.DateOnly), endDate.Format(time.DateOnly)
+	allDiaries, _ := s.ListDiaries(userID, startStr, endStr, "-date", 0)
 	allMedia, mediaTotal, _ := s.ListMedia(userID, 1, 1000000)
 	allConversations, _ := s.ListConversations(userID, 1000000)
-	stats.Diaries.TotalInSystem = len(allDiaries)
+	stats.Diaries.TotalInSystem = s.CountDiaries(userID)
 	stats.Media.TotalInSystem = mediaTotal
 	stats.Conversations.TotalInSystem = len(allConversations)
 
@@ -272,21 +295,17 @@ func BuildExportZip(s *store.Store, userID string, req ExportRequest) (*bytes.Bu
 		}
 	}
 
-	data := exportData{Version: 1, ExportedAt: time.Now().UTC().Format(time.RFC3339), Diaries: exportDiaries, Media: exportMediaList, Conversations: exportConvs, Analyses: exportAnalyses}
-	jsonBytes, err := json.MarshalIndent(data, "", "  ")
-	if err != nil {
-		return nil, stats, err
-	}
-
-	var buf bytes.Buffer
-	zipWriter := zip.NewWriter(&buf)
+	zipWriter := zip.NewWriter(out)
 	if w, err := zipWriter.Create("diarum_export.json"); err == nil {
-		_, _ = w.Write(jsonBytes)
+		// 直接编码进 zip 条目，避免先 MarshalIndent 出一整份 string/[]byte。
+		enc := json.NewEncoder(w)
+		enc.SetIndent("", "  ")
+		_ = enc.Encode(exportData{Version: 1, ExportedAt: time.Now().UTC().Format(time.RFC3339), Diaries: exportDiaries, Media: exportMediaList, Conversations: exportConvs, Analyses: exportAnalyses})
 	}
 	for _, d := range exportDiaries {
 		filename := d.Date + ".md"
 		if w, err := zipWriter.Create("markdown/" + filename); err == nil {
-			_, _ = w.Write([]byte(generateMarkdown(d)))
+			_, _ = io.WriteString(w, generateMarkdown(d))
 		}
 	}
 	for _, a := range exportAnalyses {
@@ -298,7 +317,7 @@ func BuildExportZip(s *store.Store, userID string, req ExportRequest) (*bytes.Bu
 			filename = a.StartDate + "_" + a.EndDate + "_" + a.Keywords + ".md"
 		}
 		if w, err := zipWriter.Create("analysis/" + filename); err == nil {
-			_, _ = w.Write([]byte(generateAnalysisMarkdown(a)))
+			_, _ = io.WriteString(w, generateAnalysisMarkdown(a))
 		}
 	}
 	mediaExportedCount := 0
@@ -309,22 +328,25 @@ func BuildExportZip(s *store.Store, userID string, req ExportRequest) (*bytes.Bu
 			stats.FailedItems = append(stats.FailedItems, exportFailedItem{Type: "media", ID: m.ID, Reason: err.Error()})
 			continue
 		}
-		content, err := io.ReadAll(reader)
-		reader.Close()
+		w, err := zipWriter.Create("media/" + m.File)
 		if err != nil {
+			reader.Close()
 			stats.FailedItems = append(stats.FailedItems, exportFailedItem{Type: "media", ID: m.ID, Reason: err.Error()})
 			continue
 		}
-		if w, err := zipWriter.Create("media/" + m.File); err == nil {
-			_, _ = w.Write(content)
-			mediaExportedCount++
+		if _, err := io.Copy(w, reader); err != nil {
+			reader.Close()
+			stats.FailedItems = append(stats.FailedItems, exportFailedItem{Type: "media", ID: m.ID, Reason: err.Error()})
+			continue
 		}
+		reader.Close()
+		mediaExportedCount++
 	}
 	stats.Media.ActualExported = mediaExportedCount
 	if err := zipWriter.Close(); err != nil {
-		return nil, stats, err
+		return stats, err
 	}
-	return &buf, stats, nil
+	return stats, nil
 }
 
 func handleImport(c *echo.Context, s *store.Store, embeddingService *embedding.EmbeddingService) error {

@@ -18,6 +18,12 @@ import (
 	"github.com/songtianlun/diarum/internal/store"
 )
 
+// 复用连接池：普通请求 10 秒，上传最长 60 秒。
+var (
+	cheveretoHTTPClient       = &http.Client{Timeout: 10 * time.Second}
+	cheveretoUploadHTTPClient = &http.Client{Timeout: 60 * time.Second}
+)
+
 func RegisterCheveretoRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.MiddlewareFunc) {
 	configService := config.NewConfigService(s)
 	group := e.Group("/api/v1/chevereto", authMiddleware)
@@ -74,7 +80,7 @@ func RegisterCheveretoRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.M
 			return badRequest("Domain and API Key are required", nil)
 		}
 		domain := strings.TrimRight(strings.TrimSpace(body.Domain), "/")
-		client := &http.Client{Timeout: 10 * time.Second}
+		client := cheveretoHTTPClient
 		req, err := http.NewRequestWithContext(context.Background(), "GET", fmt.Sprintf("%s/api/1/upload", domain), nil)
 		if err != nil {
 			return c.JSON(http.StatusOK, map[string]any{"success": false, "message": fmt.Sprintf("Invalid domain URL: %v", err)})
@@ -85,7 +91,7 @@ func RegisterCheveretoRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.M
 			return c.JSON(http.StatusOK, map[string]any{"success": false, "message": fmt.Sprintf("Connection failed: %v", err)})
 		}
 		defer resp.Body.Close()
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		if resp.StatusCode == http.StatusNotFound {
 			return c.JSON(http.StatusOK, map[string]any{"success": false, "message": "Chevereto API endpoint not found. Please check the domain."})
 		}
@@ -150,12 +156,12 @@ func RegisterCheveretoRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.M
 		}
 		req.Header.Set("X-API-Key", apiKey)
 		req.Header.Set("Content-Type", writer.FormDataContentType())
-		resp, err := (&http.Client{Timeout: 60 * time.Second}).Do(req)
+		resp, err := cheveretoUploadHTTPClient.Do(req)
 		if err != nil {
 			return badRequest("Upload to Chevereto failed", err)
 		}
 		defer resp.Body.Close()
-		respBody, _ := io.ReadAll(resp.Body)
+		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		if resp.StatusCode != http.StatusOK {
 			return badRequest(fmt.Sprintf("Chevereto returned status %d", resp.StatusCode), nil)
 		}

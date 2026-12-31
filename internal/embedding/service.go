@@ -16,6 +16,12 @@ import (
 	"github.com/songtianlun/diarum/internal/store"
 )
 
+// maxAPIResponseBytes 向量服务响应体读取上限。
+const maxAPIResponseBytes = 16 << 20
+
+// embeddingHTTPClient 复用连接池，避免每次向量请求新建 client。
+var embeddingHTTPClient = &http.Client{Timeout: 30 * time.Second}
+
 // EmbeddingService handles diary embedding operations
 type EmbeddingService struct {
 	store         *store.Store
@@ -180,7 +186,7 @@ func (s *EmbeddingService) requestEmbedding(ctx context.Context, baseURL, apiKey
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{Timeout: 30 * time.Second}
+	client := embeddingHTTPClient
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request: %w", err)
@@ -188,7 +194,7 @@ func (s *EmbeddingService) requestEmbedding(ctx context.Context, baseURL, apiKey
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, maxAPIResponseBytes))
 		logger.Error("[EmbeddingService] embedding API error: status=%d, url=%s, response=%s", resp.StatusCode, url, string(body))
 		return nil, fmt.Errorf("API returned status %d: %s", resp.StatusCode, string(body))
 	}
