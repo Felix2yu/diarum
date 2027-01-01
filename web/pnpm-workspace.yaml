@@ -9,10 +9,13 @@ packages:
 # 无该导出，prerender 阶段会报 "parseCookie is not a function"；2.x 同样是修好 CVE 的版本。
 # minimatch：7–10.x 无回移补丁（Dependabot 只认 11.0.1/11.0.8/11.0.25），统一抬到 11；
 # 消费方（glob / eslint / typescript-estree / filelist）全部走命名导出，11 的 CJS 形状兼容。
+# glob：minimatch 11 的 set 由字符串/正则改为 Minimatch 实例，glob < 14 的遍历器会全部
+# 匹配失败（workbox 预缓存因此只剩 index.html），所以 glob 需一起抬到 14+（仅 workbox-build 使用）。
 overrides:
   cookie: ^2.0.1
   fast-uri: ^3.1.9
   brace-expansion: ^5.0.9
+  glob: ^14.0.0
   minimatch: ^11.0.25
   terser: ^5.51.3
   serialize-javascript: ^7.1.3
