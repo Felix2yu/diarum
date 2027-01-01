@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
   import { renderMarkdown } from '#lib/utils/renderMarkdown.js';
   import MediaPicker from '#lib/components/editor/MediaPicker.svelte';
+  import TouchToolbar, { type TouchToolbarAction } from '#lib/components/editor/TouchToolbar.svelte';
   import UploadQueuePanel from '#lib/components/editor/UploadQueuePanel.svelte';
   import { isCheveretoResult } from '#lib/utils/uploadImage.js';
   import { getMediaFileUrl } from '#lib/api/media.js';
@@ -26,8 +27,12 @@
   let uploadJobs = $state<UploadJob[]>([]);
   let showMediaPicker = $state(false);
   let isDraggingFiles = $state(false);
+  let isTouchDevice = $state(false);
 
   let fileInput = $state<HTMLInputElement | null>(null);
+
+  // 触屏且正在编辑时，工具栏贴键盘上方显示，替代左下角的悬浮按钮
+  let showTouchToolbar = $derived(isTouchDevice && isFocused && !showMediaPicker);
 
   const uploadQueue = new UploadQueue({
     concurrency: 3,
@@ -38,6 +43,11 @@
   const placeholders = new SvelteMap<string, string>();
 
   onDestroy(() => uploadQueue.destroy());
+
+  onMount(() => {
+    isTouchDevice =
+      window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+  });
 
   function handleInput(e: Event) {
     const ta = e.target as HTMLTextAreaElement;
@@ -217,6 +227,103 @@
         }
       }
     });
+  }
+
+  /** 用新文本替换 [start, end) 区间，并在下一帧恢复焦点与选区 */
+  function replaceRange(start: number, end: number, text: string, selStart: number, selEnd: number) {
+    if (!textareaEl) return;
+    const value = content ?? '';
+    const next = value.slice(0, start) + text + value.slice(end);
+    textareaEl.value = next;
+    content = next;
+    onChange(next);
+    requestAnimationFrame(() => {
+      if (!textareaEl) return;
+      textareaEl.focus();
+      try {
+        textareaEl.setSelectionRange(selStart, selEnd);
+      } catch {
+        // ignore
+      }
+    });
+  }
+
+  /** 行内格式：无选区时插入成对标记并把光标放在中间，有选区时包裹选中文本 */
+  function applyInlineFormat(marker: string) {
+    const value = content ?? '';
+    const start = textareaEl?.selectionStart ?? value.length;
+    const end = textareaEl?.selectionEnd ?? start;
+    const selected = value.slice(start, end);
+    if (selected) {
+      replaceRange(
+        start,
+        end,
+        `${marker}${selected}${marker}`,
+        start + marker.length,
+        start + marker.length + selected.length
+      );
+      return;
+    }
+    replaceRange(start, end, `${marker}${marker}`, start + marker.length, start + marker.length);
+  }
+
+  /** 行首前缀（标题/列表/引用）：选区覆盖的所有非空行统一切换前缀 */
+  function toggleLinePrefix(prefix: string) {
+    const value = content ?? '';
+    const start = textareaEl?.selectionStart ?? value.length;
+    const end = textareaEl?.selectionEnd ?? start;
+    const lineStart = value.lastIndexOf('\n', start - 1) + 1;
+    const nextBreak = value.indexOf('\n', end);
+    const lineEnd = nextBreak === -1 ? value.length : nextBreak;
+    const block = value.slice(lineStart, lineEnd);
+    const lines = block.split('\n');
+    const nonEmpty = lines.filter((line) => line.trim() !== '');
+    if (nonEmpty.length === 0) {
+      const insertion = `${prefix} `;
+      replaceRange(start, end, insertion, start + insertion.length, start + insertion.length);
+      return;
+    }
+    const allPrefixed = nonEmpty.every((line) => line.startsWith(`${prefix} `));
+    const updated = lines
+      .map((line) => {
+        if (line.trim() === '') return line;
+        return allPrefixed ? line.slice(prefix.length + 1) : `${prefix} ${line}`;
+      })
+      .join('\n');
+    const delta = updated.length - block.length;
+    const maxPos = lineStart + updated.length;
+    const nextStart = Math.max(lineStart, Math.min(maxPos, start + delta));
+    const nextEnd = Math.max(nextStart, Math.min(maxPos, end + delta));
+    replaceRange(lineStart, lineEnd, updated, nextStart, nextEnd);
+  }
+
+  function handleTouchAction(action: TouchToolbarAction) {
+    switch (action) {
+      case 'bold':
+        applyInlineFormat('**');
+        break;
+      case 'italic':
+        applyInlineFormat('*');
+        break;
+      case 'heading':
+        toggleLinePrefix('##');
+        break;
+      case 'list':
+        toggleLinePrefix('-');
+        break;
+      case 'quote':
+        toggleLinePrefix('>');
+        break;
+      case 'divider':
+        insertTextAtCursor('\n---\n');
+        break;
+      case 'upload':
+        triggerFileSelect();
+        break;
+      case 'gallery':
+        triggerMediaPicker();
+        break;
+    }
   }
 
   function triggerFileSelect() {
@@ -472,6 +579,7 @@
 
 <div
   class="markdown-editor"
+  class:has-touch-toolbar={showTouchToolbar}
   role="presentation"
   ondragover={handleDragOver}
   ondragleave={handleDragLeave}
@@ -534,38 +642,40 @@
         {uploadError}
       </div>
     {/if}
-    <button
-      type="button"
-      onclick={triggerFileSelect}
-      title="上传图片（可多选）"
-      class="inline-flex items-center gap-2 rounded-full bg-primary/90 px-3 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary"
-    >
-      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-        />
-      </svg>
-      <span class="hidden sm:inline">上传图片</span>
-    </button>
-    <button
-      type="button"
-      onclick={triggerMediaPicker}
-      title="从媒体库选择"
-      class="inline-flex items-center gap-2 rounded-full bg-muted/80 px-3 py-2 text-sm font-medium text-foreground shadow-lg transition-all hover:bg-muted"
-    >
-      <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-        <path
-          stroke-linecap="round"
-          stroke-linejoin="round"
-          stroke-width="2"
-          d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-        />
-      </svg>
-      <span class="hidden sm:inline">媒体库</span>
-    </button>
+    {#if !showTouchToolbar}
+      <button
+        type="button"
+        onclick={triggerFileSelect}
+        title="上传图片（可多选）"
+        class="inline-flex items-center gap-2 rounded-full bg-primary/90 px-3 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary"
+      >
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+          />
+        </svg>
+        <span class="hidden sm:inline">上传图片</span>
+      </button>
+      <button
+        type="button"
+        onclick={triggerMediaPicker}
+        title="从媒体库选择"
+        class="inline-flex items-center gap-2 rounded-full bg-muted/80 px-3 py-2 text-sm font-medium text-foreground shadow-lg transition-all hover:bg-muted"
+      >
+        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+          />
+        </svg>
+        <span class="hidden sm:inline">媒体库</span>
+      </button>
+    {/if}
   </div>
 
   <UploadQueuePanel
@@ -579,6 +689,8 @@
   {#if showMediaPicker}
     <MediaPicker onSelect={handleMediaSelect} onClose={handleMediaPickerClose} />
   {/if}
+
+  <TouchToolbar visible={showTouchToolbar} onaction={handleTouchAction} />
 </div>
 
 <!-- eslint-enable svelte/no-at-html-tags -->
@@ -632,6 +744,11 @@
 
   .markdown-textarea.is-focused {
     opacity: 1;
+  }
+
+  /* 触屏工具栏出现时给正文底部留白，保证最后几行能滚到工具栏上方 */
+  .markdown-editor.has-touch-toolbar .markdown-textarea {
+    padding-bottom: 7rem;
   }
 
   .markdown-preview {
