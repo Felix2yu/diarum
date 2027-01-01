@@ -1,17 +1,29 @@
 <script lang="ts">
-  import { daySpan, formatDayRange, type MapPhoto } from './photos';
+  import {
+    daySpan,
+    formatClock,
+    formatCoordinates,
+    formatDay,
+    formatDayRange,
+    type MapCheckin,
+    type MapPhoto,
+    type MapSpot
+  } from './photos';
 
   let {
-    photos,
+    spots,
     canZoom,
     onopen,
+    oncheckin,
     onzoom,
     onclose
   }: {
-    photos: MapPhoto[];
+    spots: MapSpot[];
     /** Zooming in would split this group. */
     canZoom: boolean;
-    onopen: (index: number) => void;
+    /** 选中了这组里的第 index 张照片。 */
+    onopen: (photos: MapPhoto[], index: number) => void;
+    oncheckin: (checkin: MapCheckin) => void;
     onzoom: () => void;
     onclose: () => void;
   } = $props();
@@ -21,7 +33,11 @@
 
   let limit = $state(PAGE);
   let scroller: HTMLDivElement | undefined = $state();
-  const span = $derived(daySpan(photos));
+  const photos = $derived(spots.filter((spot): spot is MapPhoto => spot.kind === 'photo'));
+  const checkins = $derived(
+    spots.filter((spot): spot is MapCheckin => spot.kind === 'checkin')
+  );
+  const span = $derived(daySpan(spots));
 
   // 滚动到底部附近时加载下一批（本地没有 galleryFeed 的 inView action，内联一个轻量版）
   function inView(node: HTMLElement, onEnter: () => void) {
@@ -38,7 +54,7 @@
   }
 
   $effect(() => {
-    void photos;
+    void spots;
     limit = PAGE;
     scroller?.scrollTo(0, 0);
   });
@@ -70,7 +86,7 @@
   class:pulling={start !== null}
   style="--pull: {pull}px"
   role="dialog"
-  aria-label="此处拍摄的照片"
+  aria-label="此处的地点"
 >
   <header
     role="presentation"
@@ -82,7 +98,7 @@
     <div class="grip" aria-hidden="true"></div>
     <div class="flex items-center gap-2 px-4 pb-3 sm:pt-3">
       <div class="min-w-0 flex-1">
-        <h2 class="text-base font-semibold text-foreground">{photos.length} 张照片</h2>
+        <h2 class="text-base font-semibold text-foreground">{spots.length} 个打卡点</h2>
         {#if span}<p class="truncate text-xs text-muted-foreground">
             {formatDayRange(span.from, span.to)}
           </p>{/if}
@@ -120,9 +136,28 @@
     </div>
   </header>
   <div class="scroller" bind:this={scroller}>
+    {#if checkins.length}
+      <ul class="checkins">
+        {#each checkins as checkin (checkin.id)}
+          <li>
+            <button type="button" class="checkin" onclick={() => oncheckin(checkin)}>
+              <span class="tick" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M6 12.5l4 4 8-9" />
+                </svg>
+              </span>
+              <span class="min-w-0 flex-1">
+                <strong>{checkin.name || formatCoordinates(checkin.lat, checkin.lng)}</strong>
+                <small>{formatDay(checkin.day)} {formatClock(checkin.time)}</small>
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
     <div class="grid grid-cols-3 gap-1">
       {#each photos.slice(0, limit) as photo, i (photo.id)}
-        <button type="button" class="tile" title={photo.title} onclick={() => onopen(i)}>
+        <button type="button" class="tile" title={photo.title} onclick={() => onopen(photos, i)}>
           <img
             src={photo.thumb}
             alt={photo.title}
@@ -180,6 +215,64 @@
     overflow-y: auto;
     overscroll-behavior: contain;
     padding: 0 4px max(4px, env(safe-area-inset-bottom));
+  }
+
+  .checkins {
+    padding: 0 4px 6px;
+  }
+
+  .checkin {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 8px;
+    border-radius: 12px;
+    text-align: left;
+  }
+
+  .checkin:hover {
+    background: hsl(var(--muted));
+  }
+
+  .checkin:focus-visible {
+    outline: 2px solid hsl(var(--ring));
+  }
+
+  .tick {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background: hsl(20 74% 53%);
+    color: #fff;
+  }
+
+  .tick svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .checkin strong,
+  .checkin small {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .checkin strong {
+    color: hsl(var(--foreground));
+    font-size: 14px;
+    font-weight: 600;
+  }
+
+  .checkin small {
+    color: hsl(var(--muted-foreground));
+    font-size: 12px;
   }
 
   .tile {

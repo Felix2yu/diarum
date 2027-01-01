@@ -4,8 +4,8 @@
   import { page } from '$app/state';
   import { resolve } from '$app/paths';
   import { isAuthenticated } from '#lib/api/client.js';
+  import { listCheckins, type CheckinPoint } from '#lib/api/checkins.js';
   import {
-    fetchPhotoMap,
     fetchPhotoMapStatus,
     scanPhotoLocations,
     type PhotoMapStatus
@@ -15,19 +15,27 @@
   import TimeFilter from '#lib/components/map/TimeFilter.svelte';
   import PlacePanel from '#lib/components/map/PlacePanel.svelte';
   import PhotoDetails from '#lib/components/map/PhotoDetails.svelte';
+  import CheckinCard from '#lib/components/checkin/CheckinCard.svelte';
+  import CheckinSheet from '#lib/components/checkin/CheckinSheet.svelte';
   import { BASE_MAPS, baseMap, type BaseMapId } from '#lib/components/map/tiles.js';
   import { ALL_TIME, inRange, type TimeRange } from '#lib/components/map/timeline.js';
-  import { toMapPhoto, type MapPhoto } from '#lib/components/map/photos.js';
+  import {
+    toMapSpot,
+    type MapCheckin,
+    type MapPhoto,
+    type MapSpot
+  } from '#lib/components/map/photos.js';
   import { closeLightbox, lightbox, openLightbox } from '#lib/stores/lightbox.js';
 
   const BASE_KEY = 'photoMapBase';
   /** View and time range, to come back to from a diary entry. */
   const VIEW_KEY = 'photoMapView';
   const POLL_MS = 2500;
-  /** How close the map opens on a photo linked to from the library. */
+  /** How close the map opens on a spot linked to from elsewhere. */
   const FOCUS_ZOOM = 16;
 
-  let photos = $state.raw<MapPhoto[]>([]);
+  /** 打卡与带定位的照片，最新在前。 */
+  let spots = $state.raw<MapSpot[]>([]);
   let status = $state.raw<PhotoMapStatus | null>(null);
   let phase = $state<'loading' | 'ready' | 'error'>('loading');
   let error = $state('');
@@ -39,7 +47,13 @@
 
   let map = $state<PhotoMap | undefined>();
   let filterHeight = $state(0);
-  let place = $state.raw<MapPhoto[] | null>(null);
+  let place = $state.raw<MapSpot[] | null>(null);
+  /** 详情面板中显示的打卡。 */
+  let opened = $state.raw<MapCheckin | null>(null);
+  /** 正在打卡（null），或修改一条打卡。 */
+  let sheet = $state.raw<{ checkin: MapCheckin | null } | null>(null);
+  let toast = $state('');
+  let toastTimer: ReturnType<typeof setTimeout> | undefined;
   let focused = $state<string | null>(null);
   let viewer = $state<{ photos: MapPhoto[]; index: number } | null>(null);
   let menu = $state<'base' | 'status' | null>(null);
@@ -48,8 +62,8 @@
   let baseChosen = false;
   let scanError = $state('');
 
-  const shown = $derived(photos.filter((photo) => inRange(photo.day, range)));
-  const days = $derived(photos.map((photo) => photo.day));
+  const shown = $derived(spots.filter((spot) => inRange(spot.day, range)));
+  const days = $derived(spots.map((spot) => spot.day));
   const scanning = $derived(!!status?.running);
   // 本地灯箱由全局 store 驱动；当前照片跟着 store 的 index 走
   const viewerPhoto = $derived(
@@ -91,9 +105,9 @@
 
   async function load() {
     try {
-      const result = await fetchPhotoMap();
-      photos = result.points.map(toMapPhoto);
-      status = result.status;
+      const [points, current] = await Promise.all([listCheckins(), fetchPhotoMapStatus()]);
+      spots = points.map(toMapSpot);
+      status = current;
       if (phase !== 'ready') focusLinked();
       phase = 'ready';
     } catch (reason) {
@@ -104,15 +118,50 @@
     }
   }
 
-  /** /map?photo=<id>, as linked from the library, opens on that photo. */
+  /**
+   * 来自其他页面的链接：/map?photo=<id>（媒体库）、/map?checkin=<id>（配合 &at=<lat>,<lng>
+   * 以防该打卡已删除或导入后 ID 变化）定位到该点；/map?day=<date>（日记）只看那一天。
+   */
   function focusLinked() {
-    const id = page.url.searchParams.get('photo');
-    const photo = id && photos.find((candidate) => candidate.id === id);
-    if (!photo) return;
-    initialView = { lat: photo.lat, lng: photo.lng, zoom: FOCUS_ZOOM };
+    const params = page.url.searchParams;
+    const day = params.get('day');
+    if (day && /^\d{4}-\d\d-\d\d$/.test(day)) {
+      range = { from: day, to: day };
+      initialView = null;
+      return;
+    }
+    const id = params.get('photo') ?? params.get('checkin');
+    const at = params.get('at')?.split(',').map(Number) ?? [];
+    const [lat, lng] = at;
+    const located =
+      at.length === 2 &&
+      at.every(Number.isFinite) &&
+      Math.abs(lat) <= 90 &&
+      Math.abs(lng) <= 180;
+    const spot =
+      spots.find((candidate) => candidate.id === id) ??
+      (located &&
+        spots.find(
+          (candidate) =>
+            candidate.kind === 'checkin' &&
+            Math.abs(candidate.lat - lat) < 1e-5 &&
+            Math.abs(candidate.lng - lng) < 1e-5
+        ));
+    if (!spot) {
+      if (!located) return;
+      initialView = { lat, lng, zoom: FOCUS_ZOOM };
+      say('这条打卡已不存在');
+      return;
+    }
+    initialView = { lat: spot.lat, lng: spot.lng, zoom: FOCUS_ZOOM };
+    reveal(spot);
+  }
+
+  function reveal(spot: MapSpot) {
     // The link may lead outside the time range used last.
-    if (!inRange(photo.day, range)) range = ALL_TIME;
-    focused = photo.id;
+    if (!inRange(spot.day, range)) range = ALL_TIME;
+    focused = spot.id;
+    if (spot.kind === 'checkin') opened = spot;
   }
 
   async function poll() {
@@ -143,24 +192,58 @@
   function changeRange(next: TimeRange, done: boolean) {
     range = next;
     place = null;
+    opened = null;
     focused = null;
     if (!done) return;
     remember();
-    // Take the user to the photos when none of them is in view.
+    // Take the user to the spots when none of them is in view.
     requestAnimationFrame(() => {
       if (map && shown.length > 0 && !map.anyVisible()) map.fit();
     });
   }
 
-  function select(group: MapPhoto[]) {
+  function select(group: MapSpot[]) {
+    const [first] = group;
     menu = null;
-    focused = group[0].id;
-    if (group.length === 1) {
-      place = null;
-      showViewer(group, 0);
-    } else {
-      place = group;
-    }
+    opened = null;
+    focused = first.id;
+    place = group.length > 1 ? group : null;
+    if (place) return;
+    if (first.kind === 'checkin') opened = first;
+    else showViewer([first], 0);
+  }
+
+  /** 回到该打卡所在的分组（如果是从分组里点进来的）。 */
+  function closeCheckin() {
+    opened = null;
+    if (!place) focused = null;
+  }
+
+  async function onSaved(saved: CheckinPoint) {
+    const isNew = !sheet?.checkin;
+    sheet = null;
+    place = null;
+    const spot = toMapSpot(saved);
+    // 立即显示在它应在的位置，再刷新列表。
+    spots = [spot, ...spots.filter((candidate) => candidate.id !== spot.id)].sort((a, b) =>
+      a.day < b.day ? 1 : a.day > b.day ? -1 : 0
+    );
+    reveal(spot);
+    map?.show(spot);
+    if (isNew) say('已打卡');
+    await load();
+  }
+
+  function say(message: string) {
+    toast = message;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (toast = ''), 2500);
+  }
+
+  function onDeleted() {
+    const id = opened?.id;
+    spots = spots.filter((spot) => spot.id !== id);
+    dismiss();
   }
 
   function showViewer(photos: MapPhoto[], index: number) {
@@ -174,6 +257,7 @@
   function dismiss() {
     menu = null;
     place = null;
+    opened = null;
     focused = null;
   }
 
@@ -212,12 +296,13 @@
     view = next;
     remember();
     // The link has done its job; reloading should keep the current view.
-    if (page.url.searchParams.has('photo')) replaceState(resolve('/map'), page.state);
+    if (page.url.search) replaceState(resolve('/map'), page.state);
   }
 
   function onKeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || viewer) return;
+    if (event.key !== 'Escape' || viewer || sheet) return;
     if (menu) menu = null;
+    else if (opened) closeCheckin();
     else if (place) dismiss();
   }
 
@@ -231,6 +316,7 @@
     const timer = setInterval(poll, POLL_MS);
     return () => {
       clearInterval(timer);
+      clearTimeout(toastTimer);
       // 离开页面时若灯箱还开着，随页面一起关闭
       if (viewer) closeLightbox();
     };
@@ -291,7 +377,7 @@
     {:else}
       <PhotoMap
         bind:this={map}
-        photos={shown}
+        spots={shown}
         {base}
         {initialView}
         selected={focused}
@@ -311,6 +397,9 @@
             <span class="spinner"></span>正在识别照片位置… {status.total -
               status.pending}/{status.total}
           </div>
+        {/if}
+        {#if toast}
+          <div class="notice" role="status">{toast}</div>
         {/if}
         {#if tilesFailing}
           <button type="button" class="notice pointer-events-auto" onclick={() => (menu = 'base')}>
@@ -446,7 +535,7 @@
         </div>
       {/if}
 
-      {#if photos.length === 0}
+      {#if spots.length === 0}
         <div class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div class="empty pointer-events-auto">
             <svg
@@ -463,9 +552,9 @@
                 d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"
               /><circle cx="12" cy="10" r="2.5" stroke-width="1.5" />
             </svg>
-            <p class="mt-3 text-base font-semibold text-foreground">地图上还没有照片</p>
+            <p class="mt-3 text-base font-semibold text-foreground">地图上还没有照片或打卡</p>
             <p class="mt-1.5 text-sm text-muted-foreground">
-              识别到位置信息的照片会显示在这里。请上传开启定位拍摄的原图。
+              识别到位置信息的照片和手工打卡会显示在这里。请上传开启定位拍摄的原图，或直接打卡。
             </p>
             {#if status?.pending}<p class="mt-1.5 text-sm font-medium text-foreground">
                 还有 {status.pending} 张照片等待识别，完成后会自动显示。
@@ -482,12 +571,46 @@
         </div>
       {/if}
 
-      {#if place}
+      <button
+        type="button"
+        class="checkin-button"
+        style="--above: {spots.length ? filterHeight : 0}px"
+        onclick={() => (sheet = { checkin: null })}
+      >
+        <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M12 21s-7-6.1-7-11a7 7 0 1114 0c0 4.9-7 11-7 11z"
+          />
+          <path
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="2"
+            d="M9 10.2l2.2 2.2L15 8.4"
+          />
+        </svg>
+        打卡
+      </button>
+
+      {#if opened}
+        <div class="panel-slot fitted">
+          <CheckinCard
+            checkin={opened}
+            onopen={(day) => goto(resolve('/diary/[date]', { date: day }))}
+            onedit={() => (sheet = { checkin: opened })}
+            ondeleted={onDeleted}
+            onclose={closeCheckin}
+          />
+        </div>
+      {:else if place}
         <div class="panel-slot">
           <PlacePanel
-            photos={place}
+            spots={place}
             canZoom={map?.canSeparate(place) ?? false}
-            onopen={(index) => showViewer(place ?? [], index)}
+            onopen={(photos, index) => showViewer(photos, index)}
+            oncheckin={(checkin) => (opened = checkin)}
             onzoom={zoomToPlace}
             onclose={dismiss}
           />
@@ -496,6 +619,15 @@
     {/if}
   </main>
 </div>
+
+{#if sheet}
+  <CheckinSheet
+    checkin={sheet.checkin}
+    view={view ?? initialView}
+    onclose={() => (sheet = null)}
+    onsaved={onSaved}
+  />
+{/if}
 
 <!-- 本地灯箱由布局中的全局组件渲染，这里叠加照片信息面板 -->
 {#if viewer && viewerPhoto}
@@ -709,6 +841,48 @@
     border-radius: 22px 22px 0 0;
   }
 
+  .panel-slot.fitted {
+    height: auto;
+    max-height: 56%;
+  }
+
+  .panel-slot.fitted > :global(.card) {
+    border-radius: 22px 22px 0 0;
+  }
+
+  .checkin-button {
+    position: absolute;
+    z-index: 11;
+    right: 14px;
+    bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--above) + 12px);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 48px;
+    padding: 0 20px 0 16px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, hsl(24 78% 56%), hsl(14 70% 47%));
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    box-shadow: 0 6px 20px hsl(16 70% 35% / 0.4);
+    transition: transform 0.15s ease;
+  }
+
+  .checkin-button:active {
+    transform: scale(0.96);
+  }
+
+  .checkin-button:focus-visible {
+    outline: 3px solid hsl(var(--ring));
+    outline-offset: 2px;
+  }
+
+  .checkin-button svg {
+    width: 21px;
+    height: 21px;
+  }
+
   @media (min-width: 640px) {
     .filter-slot {
       right: auto;
@@ -731,6 +905,19 @@
     .panel-slot > :global(.panel) {
       flex: 0 1 auto;
       border-radius: 18px;
+    }
+
+    .panel-slot.fitted {
+      max-height: calc(100% - 210px);
+    }
+
+    .panel-slot.fitted > :global(.card) {
+      border-radius: 18px;
+    }
+
+    .checkin-button {
+      right: 20px;
+      bottom: calc(max(10px, env(safe-area-inset-bottom)) + var(--above) + 12px);
     }
   }
 </style>

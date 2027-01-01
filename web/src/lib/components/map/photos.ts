@@ -1,9 +1,34 @@
+import type { CheckinPoint } from '#lib/api/checkins.js';
 import type { PhotoPoint } from '#lib/api/photoMap.js';
 import { getMediaDisplayUrl } from '#lib/api/media.js';
 import { formatDate } from '#lib/utils/date.js';
 
+/** 手工记录的打卡，可直接显示在地图上。 */
+export interface MapCheckin {
+  kind: 'checkin';
+  id: string;
+  lat: number;
+  lng: number;
+  day: string;
+  /** 当地钟面时间（"2024-05-01 10:20:30"）。 */
+  time: string;
+  name: string;
+  address: string;
+  note: string;
+}
+
+/** 地图上的任意点：带定位的照片同样算一次打卡。 */
+export type MapSpot = MapPhoto | MapCheckin;
+
+export function toMapSpot(point: CheckinPoint): MapSpot {
+  if (point.photo) return toMapPhoto(point.photo);
+  const { id, lat, lng, date, time, name, address, note } = point;
+  return { kind: 'checkin', id, lat, lng, day: date, time, name, address, note };
+}
+
 /** A located photo, ready to show. */
 export interface MapPhoto {
+  kind: 'photo';
   id: string;
   lat: number;
   lng: number;
@@ -32,6 +57,7 @@ export function toMapPhoto(point: PhotoPoint): MapPhoto {
   const media = { ...point, owner: '' };
   const src = getMediaDisplayUrl(media);
   return {
+    kind: 'photo',
     id: point.id,
     lat: point.lat,
     lng: point.lng,
@@ -85,8 +111,8 @@ export function formatTaken(taken: string): string {
   });
 }
 
-/** The first and last day of photos, in any order. */
-export function daySpan(photos: MapPhoto[]): { from: string; to: string } | null {
+/** The first and last day of spots, in any order. */
+export function daySpan(photos: { day: string }[]): { from: string; to: string } | null {
   if (photos.length === 0) return null;
   let from = photos[0].day;
   let to = from;

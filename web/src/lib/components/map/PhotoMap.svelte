@@ -4,7 +4,7 @@
   import Supercluster from 'supercluster';
   import 'leaflet/dist/leaflet.css';
   import { baseMap, gcj02ToWgs84, wgs84ToGcj02, type BaseMapId } from './tiles';
-  import { formatDay, type MapPhoto } from './photos';
+  import { formatDay, type MapSpot } from './photos';
 
   /** A map section; its center is in WGS84 whatever the base map uses. */
   export interface MapView {
@@ -14,7 +14,7 @@
   }
 
   let {
-    photos,
+    spots,
     base,
     selected = null,
     initialView = null,
@@ -24,16 +24,16 @@
     ontap,
     ontileerror
   }: {
-    /** Newest first; the first photo of a group is its cover. */
-    photos: MapPhoto[];
+    /** Newest first; the first spot of a group is its cover. */
+    spots: MapSpot[];
     base: BaseMapId;
-    /** A photo whose pin, or the group it is in, stands out. */
+    /** A spot whose pin, or the group it is in, stands out. */
     selected?: string | null;
     initialView?: MapView | null;
     /** Pixels covered by controls floating over the map. */
     inset: { top: number; bottom: number; right: number };
-    /** A photo, or a group of photos too close to tell apart, was picked. */
-    onselect: (photos: MapPhoto[]) => void;
+    /** A spot, or a group of spots too close to tell apart, was picked. */
+    onselect: (spots: MapSpot[]) => void;
     onmove?: (view: MapView) => void;
     ontap?: () => void;
     /** No tile of the base map could be loaded (true), or one was (false). */
@@ -61,7 +61,7 @@
       element: HTMLElement;
       count: number;
       pick: () => void;
-      members: () => MapPhoto[];
+      members: () => MapSpot[];
     }
   >();
 
@@ -83,8 +83,8 @@
       }
     });
     index.load(
-      photos.map((photo, i) => {
-        const [lat, lng] = place(photo);
+      spots.map((spot, i) => {
+        const [lat, lng] = place(spot);
         return {
           type: 'Feature',
           properties: { index: i },
@@ -94,8 +94,23 @@
     );
   }
 
-  function createElement(photo: MapPhoto): HTMLElement {
+  function createElement(photo: MapSpot): HTMLElement {
     const element = document.createElement('div');
+    if (photo.kind === 'checkin') {
+      element.className = 'photo-pin checkin-pin';
+      const drop = document.createElement('span');
+      drop.className = 'checkin-pin-drop';
+      drop.innerHTML =
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg>';
+      element.append(drop);
+      if (photo.name) {
+        const label = document.createElement('span');
+        label.className = 'checkin-pin-name';
+        label.textContent = photo.name;
+        element.append(label);
+      }
+      return element;
+    }
     element.className = 'photo-pin';
     const img = document.createElement('img');
     img.alt = '';
@@ -129,6 +144,14 @@
     element.classList.toggle('stacked', count > 1);
   }
 
+  function pinLabel(cover: MapSpot, count: number): string {
+    const date = formatDay(cover.day);
+    if (count > 1) return `${count} 处打卡，最近 ${date}`;
+    return cover.kind === 'checkin'
+      ? `打卡：${cover.name || '未命名地点'}，${date}`
+      : `照片，${date}`;
+  }
+
   /** Shows the groups in (and just outside) view, touching only what changed. */
   function draw() {
     if (!map || !L || !index) return;
@@ -146,7 +169,7 @@
     for (const feature of clusters) {
       const properties = feature.properties;
       const grouped = 'cluster' in properties;
-      const cover = photos[grouped ? properties.cover : properties.index];
+      const cover = spots[grouped ? properties.cover : properties.index];
       const count = grouped ? properties.point_count : 1;
       const [lng, lat] = feature.geometry.coordinates;
       const members = () =>
@@ -155,7 +178,7 @@
               .getLeaves(properties.cluster_id, Infinity)
               .map((leaf) => leaf.properties.index)
               .sort((a, b) => a - b)
-              .map((i) => photos[i])
+              .map((i) => spots[i])
           : [cover];
       const pick = () => onselect(members());
       keep.add(cover.id);
@@ -189,14 +212,7 @@
       if (entry.count !== count) {
         entry.count = count;
         setCount(entry.element, count);
-        entry.marker
-          .getElement()
-          ?.setAttribute(
-            'aria-label',
-            count > 1
-              ? `${count} 张照片，最近 ${formatDay(cover.day)}`
-              : `照片，${formatDay(cover.day)}`
-          );
+        entry.marker.getElement()?.setAttribute('aria-label', pinLabel(cover, count));
       }
     }
     for (const [id, entry] of markers) {
@@ -216,26 +232,32 @@
     }
   }
 
-  /** Moves the map so that the given photos (all by default) are in view. */
-  export function fit(target: MapPhoto[] = photos, animate = true) {
+  /** Moves the map so that the given spots (all by default) are in view. */
+  export function fit(target: MapSpot[] = spots, animate = true) {
     if (!map || !L || target.length === 0) return;
     map.fitBounds(L.latLngBounds(target.map(place)), {
       paddingTopLeft: [44, inset.top + 72],
       paddingBottomRight: [44 + inset.right, inset.bottom + 24],
-      maxZoom: target === photos ? 14 : MAX_ZOOM,
+      maxZoom: target === spots ? 14 : MAX_ZOOM,
       animate
     });
   }
 
-  /** Whether any photo is in view right now. */
+  /** Moves the map onto one spot, close enough to tell it apart. */
+  export function show(target: MapSpot) {
+    if (!map) return;
+    map.setView(place(target), Math.max(map.getZoom(), 16), { animate: true });
+  }
+
+  /** Whether any spot is in view right now. */
   export function anyVisible(): boolean {
     if (!map) return false;
     const bounds = map.getBounds();
-    return photos.some((photo) => bounds.contains(place(photo)));
+    return spots.some((spot) => bounds.contains(place(spot)));
   }
 
-  /** Whether zooming in would tell the given photos apart. */
-  export function canSeparate(target: MapPhoto[]): boolean {
+  /** Whether zooming in would tell the given spots apart. */
+  export function canSeparate(target: MapSpot[]): boolean {
     if (!map || !L || target.length < 2 || map.getZoom() >= MAX_ZOOM) return false;
     const bounds = L.latLngBounds(target.map(place));
     const size = map
@@ -340,18 +362,18 @@
   });
 
   let settled = false;
-  // Photos (or the coordinates they are drawn in) changed
+  // Spots (or the coordinates they are drawn in) changed
   $effect(() => {
-    void photos;
+    void spots;
     void source;
     if (!map) return;
     untrack(() => {
       rebuild();
       draw();
-      // Open on the photos, also when the first ones turn up later.
-      if (!settled && photos.length > 0) {
+      // Open on the spots, also when the first ones turn up later.
+      if (!settled && spots.length > 0) {
         settled = true;
-        if (!initialView) fit(photos, false);
+        if (!initialView) fit(spots, false);
       }
     });
   });
@@ -498,6 +520,61 @@
     box-shadow:
       0 0 0 3px hsl(30 60% 50%),
       0 6px 18px rgb(0 0 0 / 0.35);
+  }
+
+  .photo-map :global(.checkin-pin.selected .checkin-pin-drop),
+  .photo-map :global(.photo-pin-anchor:focus-visible .checkin-pin-drop) {
+    box-shadow:
+      0 0 0 3px hsl(30 60% 50%),
+      4px 4px 12px rgb(0 0 0 / 0.28);
+  }
+
+  /* 打卡点：圆形水滴图钉，名称在下方小标签里 */
+  .photo-map :global(.checkin-pin::after) {
+    display: none;
+  }
+
+  .photo-map :global(.checkin-pin-drop) {
+    position: absolute;
+    left: 50%;
+    bottom: 3px;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    margin-left: -20px;
+    border: 3px solid #fff;
+    border-radius: 50% 50% 4px 50%;
+    background: linear-gradient(135deg, hsl(24 78% 58%), hsl(14 70% 48%));
+    color: #fff;
+    transform: rotate(45deg);
+    box-shadow: 4px 4px 12px rgb(0 0 0 / 0.28);
+  }
+
+  .photo-map :global(.checkin-pin-drop svg) {
+    width: 20px;
+    height: 20px;
+    transform: rotate(-45deg);
+  }
+
+  .photo-map :global(.checkin-pin-name) {
+    position: absolute;
+    top: 62px;
+    left: 50%;
+    max-width: 130px;
+    padding: 2px 8px;
+    overflow: hidden;
+    border: 1px solid hsl(var(--border) / 0.6);
+    border-radius: 999px;
+    background: hsl(var(--card) / 0.94);
+    color: hsl(var(--foreground));
+    font-size: 11px;
+    line-height: 1.6;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    transform: translateX(-50%);
   }
 
   @media (hover: hover) {
