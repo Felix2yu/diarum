@@ -68,6 +68,11 @@ export function formatDayRange(from: string, to: string): string {
   return format.formatRange(parseDay(from), parseDay(to));
 }
 
+/** "2024-05-01 10:20:30" → "10:20" */
+export function formatClock(time: string): string {
+  return time.slice(11, 16);
+}
+
 export function formatTaken(taken: string): string {
   const date = new Date(taken.replace(' ', 'T'));
   if (Number.isNaN(date.getTime())) return taken;

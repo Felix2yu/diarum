@@ -713,6 +713,19 @@ func createSchema(db *sql.DB) error {
 		}
 	}
 
+	// ---- Migration v10: 打卡表 ----
+	{
+		var currentVersion int
+		_ = db.QueryRow(`SELECT COALESCE(MAX(version), 0) FROM schema_migrations`).Scan(&currentVersion)
+		if currentVersion < 10 {
+			if err := migrateCheckinSchema(db); err != nil {
+				return err
+			}
+			_, _ = db.Exec(`INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES(10, datetime('now'))`)
+			logger.Info("[Store] migration v10 completed: added checkins table")
+		}
+	}
+
 	// period_analyses：v2 起改为按周期键（period_key，如 2026-W36 / 2026-09 / 2026）存储，
 	// 与旧的"时间区间"存储不兼容，检测到旧表时直接重建（旧周期总结数据不迁移）。
 	{

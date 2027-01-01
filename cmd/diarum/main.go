@@ -24,6 +24,7 @@ import (
 	"github.com/songtianlun/diarum/internal/chat"
 	"github.com/songtianlun/diarum/internal/config"
 	"github.com/songtianlun/diarum/internal/embedding"
+	"github.com/songtianlun/diarum/internal/geocode"
 	"github.com/songtianlun/diarum/internal/holidays"
 	"github.com/songtianlun/diarum/internal/logger"
 	mcpserver "github.com/songtianlun/diarum/internal/mcp"
@@ -364,6 +365,12 @@ func run(args []string, stdout io.Writer) error {
 	api.RegisterAuthRoutes(e, appStore, authService)
 	api.RegisterDiaryRoutes(e, appStore, authMiddleware, onDiaryChanged)
 	api.RegisterSyncRoutes(e, appStore, authMiddleware, onDiaryChanged)
+	// 打卡的地点名称查询：DIARUM_GEOCODER_URL 留空用 OpenStreetMap 公共服务，"off" 关闭
+	geocoder, err := geocode.New(os.Getenv("DIARUM_GEOCODER_URL"))
+	if err != nil {
+		return err
+	}
+	api.RegisterCheckinRoutes(e, appStore, authMiddleware, geocoder)
 	api.RegisterMediaRoutes(e, appStore, authMiddleware, authService)
 	photoLocator := medialib.NewLocator(appStore)
 	api.RegisterMediaMapRoutes(e, appStore, authMiddleware, photoLocator)

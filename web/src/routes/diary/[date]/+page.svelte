@@ -4,6 +4,7 @@
   import { afterNavigate, goto } from '$app/navigation';
   import { onMount } from 'svelte';
   import TiptapEditor from '#lib/components/editor/TiptapEditor.svelte';
+  import DayCheckins from '#lib/components/checkin/DayCheckins.svelte';
   import TableOfContents from '#lib/components/ui/TableOfContents.svelte';
   import TextPolisher from '#lib/components/TextPolisher.svelte';
   import CityPicker from '#lib/components/CityPicker.svelte';
@@ -971,6 +972,7 @@
             <div class="text-sm text-muted-foreground">加载中...</div>
           </div>
         {:else}
+          <DayCheckins {date} />
           <div
             class="animate-fade-in relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm ring-1 ring-border/20"
           >
