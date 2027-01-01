@@ -363,6 +363,7 @@ func run(args []string, stdout io.Writer) error {
 
 	api.RegisterAuthRoutes(e, appStore, authService)
 	api.RegisterDiaryRoutes(e, appStore, authMiddleware, onDiaryChanged)
+	api.RegisterSyncRoutes(e, appStore, authMiddleware, onDiaryChanged)
 	api.RegisterMediaRoutes(e, appStore, authMiddleware, authService)
 	photoLocator := medialib.NewLocator(appStore)
 	api.RegisterMediaMapRoutes(e, appStore, authMiddleware, photoLocator)
