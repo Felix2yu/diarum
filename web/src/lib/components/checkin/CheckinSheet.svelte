@@ -14,6 +14,11 @@
   import { currentPosition, LocateError } from '#lib/utils/geolocation.js';
   import LocationPicker from './LocationPicker.svelte';
 
+  type EditableCheckin = Pick<
+    Checkin,
+    'id' | 'lat' | 'lng' | 'time' | 'name' | 'address' | 'note'
+  >;
+
   /** 打卡：在当前位置打卡，或在地图上选一个地点。 */
   let {
     checkin = null,
@@ -23,7 +28,7 @@
     onsaved
   }: {
     /** 要编辑的打卡；为空表示新建。 */
-    checkin?: Checkin | null;
+    checkin?: EditableCheckin | null;
     /** 新建打卡所属的日记日；为空表示今天。 */
     date?: string;
     /** 定位成功前地图打开的位置。 */
