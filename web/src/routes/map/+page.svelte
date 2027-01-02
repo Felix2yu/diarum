@@ -134,10 +134,7 @@
     const at = params.get('at')?.split(',').map(Number) ?? [];
     const [lat, lng] = at;
     const located =
-      at.length === 2 &&
-      at.every(Number.isFinite) &&
-      Math.abs(lat) <= 90 &&
-      Math.abs(lng) <= 180;
+      at.length === 2 && at.every(Number.isFinite) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
     const spot =
       spots.find((candidate) => candidate.id === id) ??
       (located &&

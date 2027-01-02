@@ -34,9 +34,7 @@
   let limit = $state(PAGE);
   let scroller: HTMLDivElement | undefined = $state();
   const photos = $derived(spots.filter((spot): spot is MapPhoto => spot.kind === 'photo'));
-  const checkins = $derived(
-    spots.filter((spot): spot is MapCheckin => spot.kind === 'checkin')
-  );
+  const checkins = $derived(spots.filter((spot): spot is MapCheckin => spot.kind === 'checkin'));
   const span = $derived(daySpan(spots));
 
   // 滚动到底部附近时加载下一批（本地没有 galleryFeed 的 inView action，内联一个轻量版）

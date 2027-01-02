@@ -3,7 +3,9 @@
   import { SvelteMap } from 'svelte/reactivity';
   import { renderMarkdown } from '#lib/utils/renderMarkdown.js';
   import MediaPicker from '#lib/components/editor/MediaPicker.svelte';
-  import TouchToolbar, { type TouchToolbarAction } from '#lib/components/editor/TouchToolbar.svelte';
+  import TouchToolbar, {
+    type TouchToolbarAction
+  } from '#lib/components/editor/TouchToolbar.svelte';
   import UploadQueuePanel from '#lib/components/editor/UploadQueuePanel.svelte';
   import { isCheveretoResult } from '#lib/utils/uploadImage.js';
   import { getMediaFileUrl } from '#lib/api/media.js';
@@ -45,8 +47,7 @@
   onDestroy(() => uploadQueue.destroy());
 
   onMount(() => {
-    isTouchDevice =
-      window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
+    isTouchDevice = window.matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 0;
   });
 
   function handleInput(e: Event) {
@@ -230,7 +231,13 @@
   }
 
   /** 用新文本替换 [start, end) 区间，并在下一帧恢复焦点与选区 */
-  function replaceRange(start: number, end: number, text: string, selStart: number, selEnd: number) {
+  function replaceRange(
+    start: number,
+    end: number,
+    text: string,
+    selStart: number,
+    selEnd: number
+  ) {
     if (!textareaEl) return;
     const value = content ?? '';
     const next = value.slice(0, start) + text + value.slice(end);
@@ -649,7 +656,13 @@
         title="上传图片（可多选）"
         class="inline-flex items-center gap-2 rounded-full bg-primary/90 px-3 py-2 text-sm font-medium text-primary-foreground shadow-lg shadow-primary/20 transition-all hover:bg-primary"
       >
-        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <svg
+          class="h-4 w-4"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"
@@ -665,7 +678,13 @@
         title="从媒体库选择"
         class="inline-flex items-center gap-2 rounded-full bg-muted/80 px-3 py-2 text-sm font-medium text-foreground shadow-lg transition-all hover:bg-muted"
       >
-        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <svg
+          class="h-4 w-4"
+          fill="none"
+          stroke="currentColor"
+          viewBox="0 0 24 24"
+          aria-hidden="true"
+        >
           <path
             stroke-linecap="round"
             stroke-linejoin="round"

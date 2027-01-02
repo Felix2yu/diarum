@@ -1,10 +1,6 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
-  import {
-    checkinsRevision,
-    listCheckins,
-    type CheckinPoint
-  } from '#lib/api/checkins.js';
+  import { checkinsRevision, listCheckins, type CheckinPoint } from '#lib/api/checkins.js';
   import { formatClock } from '#lib/components/map/photos.js';
   import CheckinSheet from './CheckinSheet.svelte';
 
@@ -50,7 +46,13 @@
       href="{resolve('/map')}?day={encodeURIComponent(date)}"
       title={point.note || point.name || '在地图上查看'}
     >
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
         <path
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -64,7 +66,13 @@
   {/each}
   {#if photos}
     <a class="chip" href="{resolve('/map')}?day={encodeURIComponent(date)}" title="在地图上查看">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        aria-hidden="true"
+      >
         <path
           stroke-linecap="round"
           stroke-linejoin="round"
@@ -75,7 +83,13 @@
     </a>
   {/if}
   <button type="button" class="chip add" onclick={() => (adding = true)}>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      aria-hidden="true"
+    >
       <path stroke-linecap="round" d="M12 5v14M5 12h14" />
     </svg>
     打卡
@@ -83,11 +97,7 @@
 </div>
 
 {#if adding}
-  <CheckinSheet
-    {date}
-    onclose={() => (adding = false)}
-    onsaved={() => (adding = false)}
-  />
+  <CheckinSheet {date} onclose={() => (adding = false)} onsaved={() => (adding = false)} />
 {/if}
 
 <style>

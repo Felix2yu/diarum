@@ -98,7 +98,13 @@
       <p>{formatTaken(checkin.time)}</p>
     </div>
     <button type="button" class="close" aria-label="关闭" onclick={onclose}>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2.2"
+        aria-hidden="true"
+      >
         <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
       </svg>
     </button>
@@ -117,7 +123,13 @@
         {:else}{excerpt.text || '点击查看日记'}{/if}
       </span>
     </span>
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      stroke-width="2.4"
+      aria-hidden="true"
+    >
       <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
     </svg>
   </button>

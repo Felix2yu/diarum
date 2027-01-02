@@ -14,10 +14,7 @@
   import { currentPosition, LocateError } from '#lib/utils/geolocation.js';
   import LocationPicker from './LocationPicker.svelte';
 
-  type EditableCheckin = Pick<
-    Checkin,
-    'id' | 'lat' | 'lng' | 'time' | 'name' | 'address' | 'note'
-  >;
+  type EditableCheckin = Pick<Checkin, 'id' | 'lat' | 'lng' | 'time' | 'name' | 'address' | 'note'>;
 
   /** 打卡：在当前位置打卡，或在地图上选一个地点。 */
   let {
@@ -99,7 +96,9 @@
     }
     if (!place) return '在地图上选择地点，或使用当前位置';
     if (accuracy !== null) return `已定位（误差约 ${Math.max(1, Math.round(accuracy))} 米）`;
-    return seed && place.lat === seed.lat && place.lng === seed.lng ? '在地图上选择地点，或使用当前位置' : '已选择位置';
+    return seed && place.lat === seed.lat && place.lng === seed.lng
+      ? '在地图上选择地点，或使用当前位置'
+      : '已选择位置';
   });
 
   /** 查询所选地点的名称。 */
@@ -216,7 +215,13 @@
           aria-label="关闭"
           onclick={onclose}
         >
-          <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <svg
+            class="h-4 w-4"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.2"
+          >
             <path stroke-linecap="round" d="M6 6l12 12M18 6L6 18" />
           </svg>
         </button>
@@ -224,7 +229,12 @@
 
       <form id="checkin-form" class="flex-1 space-y-3 overflow-y-auto p-4" onsubmit={save}>
         <div class="relative h-[min(280px,36dvh)] overflow-hidden rounded-2xl border border-border">
-          <LocationPicker bind:this={picker} view={opening} placed={!!place && !locating} onpick={pick} />
+          <LocationPicker
+            bind:this={picker}
+            view={opening}
+            placed={!!place && !locating}
+            onpick={pick}
+          />
           <button
             type="button"
             class="absolute right-2.5 bottom-2.5 z-[2] inline-flex h-9 items-center gap-1.5 rounded-full border border-border/60 bg-card/95 px-3.5 text-[13px] font-semibold text-foreground shadow-md transition-colors hover:bg-card disabled:opacity-60"
@@ -232,9 +242,17 @@
             onclick={locate}
           >
             {#if locating}
-              <span class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"></span>
+              <span
+                class="h-4 w-4 animate-spin rounded-full border-2 border-muted-foreground/30 border-t-primary"
+              ></span>
             {:else}
-              <svg class="h-4 w-4 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <svg
+                class="h-4 w-4 text-primary"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+              >
                 <circle cx="12" cy="12" r="6" />
                 <circle cx="12" cy="12" r="1.5" fill="currentColor" />
                 <path stroke-linecap="round" d="M12 2.5V6M12 18v3.5M2.5 12H6M18 12h3.5" />
@@ -244,7 +262,12 @@
           </button>
         </div>
 
-        <p class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 px-0.5 text-xs" class:text-destructive={!!locateError} class:text-muted-foreground={!locateError} role="status">
+        <p
+          class="flex flex-wrap justify-between gap-x-3 gap-y-0.5 px-0.5 text-xs"
+          class:text-destructive={!!locateError}
+          class:text-muted-foreground={!locateError}
+          role="status"
+        >
           <span>{status}</span>
           {#if place && !locating}
             <span class="tabular-nums">{formatCoordinates(place.lat, place.lng)}</span>
@@ -267,8 +290,7 @@
           bind:value={note}
           maxlength="2000"
           aria-label="备注"
-          placeholder="备注（可选）"
-        ></textarea>
+          placeholder="备注（可选）"></textarea>
 
         <div>
           <button
@@ -294,7 +316,9 @@
               <div class="mb-1.5 flex items-center justify-between text-xs text-muted-foreground">
                 <label for="checkin-time">时间</label>
                 {#if time}
-                  <button type="button" class="underline" onclick={() => (time = '')}>恢复默认</button>
+                  <button type="button" class="underline" onclick={() => (time = '')}>
+                    恢复默认
+                  </button>
                 {/if}
               </div>
               <input
@@ -309,7 +333,7 @@
         </div>
 
         {#if error}
-          <p class="text-xs break-words text-destructive" role="alert">{error}</p>
+          <p class="text-destructive text-xs break-words" role="alert">{error}</p>
         {/if}
       </form>
 

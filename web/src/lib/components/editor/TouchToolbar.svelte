@@ -3,14 +3,7 @@
   // 提供常用 Markdown 格式与图片入口。所有按钮都不抢焦点（mousedown 阻止默认），
   // 以免键盘收起、页面跳动。
   export type TouchToolbarAction =
-    | 'bold'
-    | 'italic'
-    | 'heading'
-    | 'list'
-    | 'quote'
-    | 'divider'
-    | 'upload'
-    | 'gallery';
+    'bold' | 'italic' | 'heading' | 'list' | 'quote' | 'divider' | 'upload' | 'gallery';
 
   let {
     visible = false,
