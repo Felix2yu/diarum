@@ -67,6 +67,14 @@
         <div class="prose prose-sm dark:prose-invert markdown-content max-w-none break-words">
           {@html renderMarkdown(message.content)}
         </div>
+        {#if message.stopped}
+          <div
+            class="mt-2 flex items-center gap-1 border-t border-border/30 pt-2 text-xs text-muted-foreground"
+          >
+            <span class="h-1.5 w-1.5 rounded-[1px] bg-current"></span>
+            <span>已停止生成</span>
+          </div>
+        {/if}
         {#if isStreaming}
           <div class="mt-3 flex justify-center border-t border-border/30 pt-2">
             <div class="flex items-center gap-2 text-xs text-muted-foreground">

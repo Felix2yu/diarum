@@ -13,6 +13,7 @@ export interface Message {
   role: 'user' | 'assistant';
   content: string;
   referenced_diaries?: string[];
+  stopped?: boolean;
   created: string;
 }
 
@@ -112,11 +113,34 @@ export async function updateConversationTitle(id: string, title: string): Promis
 }
 
 export interface StreamChunk {
+  type?: string;
   content?: string;
   done?: boolean;
+  stopped?: boolean;
+  message_id?: string;
+  user_message_id?: string;
   referenced_diaries?: string[];
   error?: string;
   title?: string;
+}
+
+/** 请求后端停止某个对话正在进行的生成。 */
+export async function stopConversationStream(
+  conversationId: string
+): Promise<{ stopped: boolean }> {
+  const response = await fetch(
+    `/api/v1/ai/conversations/${encodeURIComponent(conversationId)}/stop`,
+    {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${pb.authStore.token}`
+      }
+    }
+  );
+  if (!response.ok) {
+    throw new Error('Failed to stop conversation stream');
+  }
+  return await response.json();
 }
 
 /**
@@ -124,7 +148,8 @@ export interface StreamChunk {
  */
 export async function* streamChat(
   conversationId: string,
-  content: string
+  content: string,
+  options: { signal?: AbortSignal } = {}
 ): AsyncGenerator<StreamChunk> {
   const response = await fetch('/api/v1/ai/chat', {
     method: 'POST',
@@ -135,7 +160,8 @@ export async function* streamChat(
     body: JSON.stringify({
       conversation_id: conversationId,
       content
-    })
+    }),
+    signal: options.signal
   });
 
   if (!response.ok) {
@@ -149,24 +175,41 @@ export async function* streamChat(
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
+  const onAbort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  if (options.signal) {
+    if (options.signal.aborted) {
+      onAbort();
+    } else {
+      options.signal.addEventListener('abort', onAbort, { once: true });
+    }
+  }
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
 
-    buffer += decoder.decode(value, { stream: true });
-    const lines = buffer.split('\n');
-    buffer = lines.pop() || '';
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
 
-    for (const line of lines) {
-      if (line.startsWith('data: ')) {
-        try {
-          const data = JSON.parse(line.slice(6));
-          yield data as StreamChunk;
-        } catch {
-          // Skip invalid JSON
+      for (const line of lines) {
+        if (line.startsWith('data: ')) {
+          try {
+            const data = JSON.parse(line.slice(6));
+            yield data as StreamChunk;
+          } catch {
+            // Skip invalid JSON
+          }
         }
       }
     }
+  } finally {
+    if (options.signal) {
+      options.signal.removeEventListener('abort', onAbort);
+    }
+    reader.releaseLock();
   }
 }

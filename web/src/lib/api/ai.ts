@@ -1,10 +1,15 @@
 import { pb } from './client';
 
+export const DEFAULT_AI_REQUEST_TIMEOUT_SECONDS = 300;
+export const MIN_AI_REQUEST_TIMEOUT_SECONDS = 30;
+export const MAX_AI_REQUEST_TIMEOUT_SECONDS = 3600;
+
 export interface AISettings {
   api_key: string;
   base_url: string;
   chat_model: string;
   embedding_model: string;
+  request_timeout_seconds: number;
   analysis_system_prompt: string;
   analysis_user_prefix: string;
   enabled: boolean;
@@ -224,7 +229,25 @@ export async function getAISettings(): Promise<AISettings> {
       throw new Error('Failed to get AI settings');
     }
 
-    return await response.json();
+    const data = await response.json();
+    return {
+      api_key: data.api_key ?? '',
+      base_url: data.base_url ?? '',
+      chat_model: data.chat_model ?? '',
+      embedding_model: data.embedding_model ?? '',
+      request_timeout_seconds:
+        typeof data.request_timeout_seconds === 'number' && data.request_timeout_seconds > 0
+          ? data.request_timeout_seconds
+          : DEFAULT_AI_REQUEST_TIMEOUT_SECONDS,
+      analysis_system_prompt: data.analysis_system_prompt ?? '',
+      analysis_user_prefix: data.analysis_user_prefix ?? '',
+      enabled: Boolean(data.enabled),
+      speech_provider: data.speech_provider ?? 'none',
+      speech_base_url: data.speech_base_url ?? '',
+      speech_api_key: data.speech_api_key ?? '',
+      speech_model: data.speech_model ?? '',
+      speech_language: data.speech_language ?? ''
+    };
   } catch (error) {
     console.error('Error fetching AI settings:', error);
     return {
@@ -232,6 +255,7 @@ export async function getAISettings(): Promise<AISettings> {
       base_url: '',
       chat_model: '',
       embedding_model: '',
+      request_timeout_seconds: DEFAULT_AI_REQUEST_TIMEOUT_SECONDS,
       analysis_system_prompt: '',
       analysis_user_prefix: '',
       enabled: false,

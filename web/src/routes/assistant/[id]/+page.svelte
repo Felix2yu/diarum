@@ -9,6 +9,7 @@
     getConversations,
     getConversation,
     deleteConversation,
+    stopConversationStream,
     streamChat,
     type Conversation,
     type Message
@@ -29,6 +30,17 @@
   let sidebarOpen = false;
   let messagesContainer: HTMLDivElement;
   let chatError = '';
+  let stoppedNotice = false;
+  let isStopping = false;
+  let activeAbort: AbortController | null = null;
+  let stopFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+  function clearStopFallbackTimer() {
+    if (stopFallbackTimer !== null) {
+      clearTimeout(stopFallbackTimer);
+      stopFallbackTimer = null;
+    }
+  }
 
   function closeSidebarOnMobile() {
     if (window.innerWidth < 1024) {
@@ -94,6 +106,7 @@
 
     const convId = selectedConversationId;
     chatError = '';
+    stoppedNotice = false;
 
     // Add user message with unique ID
     const userMsg: Message = {
@@ -106,10 +119,18 @@
     scrollToBottom();
 
     isStreaming = true;
+    isStopping = false;
     streamingContent = '';
+    const controller = new AbortController();
+    activeAbort = controller;
+
+    let finalAssistantId = `temp-assistant-${Date.now()}`;
+    let referencedDiaries: string[] | undefined;
+    let wasStopped = false;
+    let receivedFinal = false;
 
     try {
-      for await (const chunk of streamChat(convId, content)) {
+      for await (const chunk of streamChat(convId, content, { signal: controller.signal })) {
         if (chunk.error) {
           console.error('Stream error:', chunk.error);
           chatError = chunk.error;
@@ -124,25 +145,89 @@
           streamingContent += chunk.content;
           scrollToBottom();
         }
+        if (chunk.type === 'stopped' || chunk.stopped) {
+          wasStopped = true;
+          receivedFinal = true;
+          if (chunk.message_id) finalAssistantId = chunk.message_id;
+          referencedDiaries = chunk.referenced_diaries;
+          if (chunk.user_message_id) {
+            const uid = chunk.user_message_id;
+            messages = messages.map((m) => (m.id === userMsg.id ? { ...m, id: uid } : m));
+          }
+          break;
+        }
         if (chunk.done) {
-          const assistantMsg: Message = {
-            id: `temp-assistant-${Date.now()}`,
-            role: 'assistant',
-            content: streamingContent,
-            referenced_diaries: chunk.referenced_diaries,
-            created: new Date().toISOString()
-          };
-          messages = [...messages, assistantMsg];
-          streamingContent = '';
+          receivedFinal = true;
+          if (chunk.message_id) finalAssistantId = chunk.message_id;
+          referencedDiaries = chunk.referenced_diaries;
+          if (chunk.user_message_id) {
+            const uid = chunk.user_message_id;
+            messages = messages.map((m) => (m.id === userMsg.id ? { ...m, id: uid } : m));
+          }
+          break;
         }
       }
     } catch (e) {
-      console.error('Failed to send message:', e);
-      chatError = e instanceof Error ? e.message : '发送消息失败';
+      if (
+        controller.signal.aborted ||
+        (e instanceof DOMException && e.name === 'AbortError') ||
+        (e instanceof Error && e.name === 'AbortError')
+      ) {
+        wasStopped = true;
+      } else {
+        console.error('Failed to send message:', e);
+        chatError = e instanceof Error ? e.message : '发送消息失败';
+      }
     }
 
+    clearStopFallbackTimer();
+    activeAbort = null;
+    isStopping = false;
+
+    if (receivedFinal && streamingContent) {
+      messages = [
+        ...messages,
+        {
+          id: finalAssistantId,
+          role: 'assistant',
+          content: streamingContent,
+          referenced_diaries: referencedDiaries,
+          stopped: wasStopped || undefined,
+          created: new Date().toISOString()
+        }
+      ];
+    } else if (wasStopped) {
+      stoppedNotice = true;
+    }
+    streamingContent = '';
     isStreaming = false;
     await loadConversations();
+  }
+
+  async function handleStopStreaming() {
+    if (!isStreaming || isStopping) return;
+    isStopping = true;
+    const convId = selectedConversationId;
+    const controller = activeAbort;
+
+    clearStopFallbackTimer();
+    stopFallbackTimer = setTimeout(() => {
+      controller?.abort();
+    }, 1000);
+
+    if (!convId) {
+      controller?.abort();
+      return;
+    }
+
+    try {
+      const res = await stopConversationStream(convId);
+      if (!res.stopped) {
+        controller?.abort();
+      }
+    } catch {
+      controller?.abort();
+    }
   }
 
   // `page`（$app/state）是 runes 响应式对象，legacy `$:` 中读取不会建立依赖，
@@ -364,6 +449,22 @@
           class="flex-shrink-0 border-t border-border/50 bg-gradient-to-t from-card/80 to-card/50 p-4 backdrop-blur-sm lg:p-6"
         >
           <div class="mx-auto max-w-3xl">
+            {#if stoppedNotice}
+              <div
+                class="mb-3 flex items-center gap-2 rounded-lg border border-border/70 bg-muted/65 px-3 py-2 text-xs text-muted-foreground"
+              >
+                <span class="h-2 w-2 flex-shrink-0 rounded-[2px] bg-current"></span>
+                <span class="flex-1">已停止生成</span>
+                <button
+                  type="button"
+                  onclick={() => (stoppedNotice = false)}
+                  class="rounded px-1 hover:bg-muted"
+                  aria-label="关闭"
+                >
+                  关闭
+                </button>
+              </div>
+            {/if}
             {#if chatError}
               <div
                 class="bg-destructive/10 text-destructive mb-3 flex items-start gap-2 rounded-lg p-3 text-sm"
@@ -400,8 +501,11 @@
             {/if}
             <ChatInput
               disabled={isStreaming}
+              streaming={isStreaming}
+              stopping={isStopping}
               placeholder="询问关于你的日记..."
               on:send={(e) => handleSendMessage(e.detail)}
+              on:stop={handleStopStreaming}
             />
             <div
               class="mt-3 flex items-center justify-center gap-2 text-xs text-muted-foreground/60"

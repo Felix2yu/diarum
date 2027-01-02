@@ -120,7 +120,7 @@
 
   /**
    * 来自其他页面的链接：/map?photo=<id>（媒体库）、/map?checkin=<id>（配合 &at=<lat>,<lng>
-   * 以防该打卡已删除或导入后 ID 变化）定位到该点；/map?day=<date>（日记）只看那一天。
+   * 以防该打卡已删除或导入后 ID 变化，或照片打卡已关闭）定位到该点；/map?day=<date>（日记）只看那一天。
    */
   function focusLinked() {
     const params = page.url.searchParams;
@@ -138,6 +138,7 @@
     const spot =
       spots.find((candidate) => candidate.id === id) ??
       (located &&
+        !params.has('photo') &&
         spots.find(
           (candidate) =>
             candidate.kind === 'checkin' &&
@@ -147,7 +148,7 @@
     if (!spot) {
       if (!located) return;
       initialView = { lat, lng, zoom: FOCUS_ZOOM };
-      say('这条打卡已不存在');
+      say(params.has('photo') ? '这张照片未计入打卡，这是它的拍摄位置' : '这条打卡已不存在');
       return;
     }
     initialView = { lat: spot.lat, lng: spot.lng, zoom: FOCUS_ZOOM };
@@ -164,7 +165,7 @@
   async function poll() {
     if (phase !== 'ready' || document.hidden) return;
     // Photos wait to be read, or are being read: watch the progress.
-    if (!status?.running && !status?.pending) return;
+    if (!status?.running && !(status?.pending && status.auto_scan)) return;
     try {
       const next = await fetchPhotoMapStatus();
       if (next.located !== status.located) await load();
@@ -509,19 +510,31 @@
                   <div>
                     <dt>
                       {key === 'located'
-                        ? '已在地图上'
+                        ? status.checkins
+                          ? '已在地图上'
+                          : '有位置信息'
                         : key === 'none'
                           ? '没有位置信息'
                           : key === 'pending'
                             ? '等待识别'
-                            : '读取失败，稍后重试'}
+                            : '读取失败'}
                     </dt>
                     <dd>{status[key]}</dd>
                   </div>
                 {/if}
               {/each}
             </dl>
-            <p class="hint">新照片上传时即识别，其余照片在后台自动识别。</p>
+            <p class="hint">
+              {status.auto_scan
+                ? '新照片上传时即识别，其余照片在后台自动识别。'
+                : '新照片上传时即识别。后台自动扫描已关闭，其余照片需手动识别。'}
+            </p>
+            {#if !status.checkins}
+              <p class="hint">照片自动打卡已关闭，照片不会显示在地图上。</p>
+            {/if}
+            <p class="hint">
+              <a class="settings-link" href="{resolve('/settings')}#image-upload">前往设置</a>
+            </p>
             {#if status.pending || status.failed}
               <button type="button" class="primary" disabled={scanning} onclick={scan}>
                 立即识别
@@ -550,16 +563,30 @@
               /><circle cx="12" cy="10" r="2.5" stroke-width="1.5" />
             </svg>
             <p class="mt-3 text-base font-semibold text-foreground">地图上还没有照片或打卡</p>
-            <p class="mt-1.5 text-sm text-muted-foreground">
-              识别到位置信息的照片和手工打卡会显示在这里。请上传开启定位拍摄的原图，或直接打卡。
-            </p>
-            {#if status?.pending}<p class="mt-1.5 text-sm font-medium text-foreground">
-                还有 {status.pending} 张照片等待识别，完成后会自动显示。
-              </p>{/if}
-            <ul class="mt-3 space-y-1.5 text-left text-xs text-muted-foreground">
-              <li>iPhone：选择照片时点「选项」，打开「位置」。</li>
-              <li>Android：系统照片选择器会抹去位置，请改从文件管理器中选择。</li>
-            </ul>
+            {#if status?.checkins === false}
+              <p class="mt-1.5 text-sm text-muted-foreground">
+                在当前位置打个卡吧。照片自动打卡已关闭，可在设置中开启。
+              </p>
+              <a
+                class="mt-3 inline-block text-sm text-primary hover:underline"
+                href="{resolve('/settings')}#image-upload"
+              >
+                前往设置
+              </a>
+            {:else}
+              <p class="mt-1.5 text-sm text-muted-foreground">
+                识别到位置信息的照片和手工打卡会显示在这里。请上传开启定位拍摄的原图，或直接打卡。
+              </p>
+              {#if status?.pending}<p class="mt-1.5 text-sm font-medium text-foreground">
+                  {status.auto_scan || scanning
+                    ? `还有 ${status.pending} 张照片等待识别，完成后会自动显示。`
+                    : `${status.pending} 张照片待识别`}
+                </p>{/if}
+              <ul class="mt-3 space-y-1.5 text-left text-xs text-muted-foreground">
+                <li>iPhone：选择照片时点「选项」，打开「位置」。</li>
+                <li>Android：系统照片选择器会抹去位置，请改从文件管理器中选择。</li>
+              </ul>
+            {/if}
           </div>
         </div>
       {:else}
@@ -772,6 +799,15 @@
 
   .primary:disabled {
     opacity: 0.5;
+  }
+
+  .settings-link {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+
+  .settings-link:hover {
+    color: hsl(var(--foreground));
   }
 
   .notice {

@@ -46,6 +46,11 @@ const maxLocateSourceBytes = 64 << 20
 // step with scanMedia.
 const mediaLocationColumns = `alt, created, file, id, name, owner, updated, deleted_at`
 
+// SettingAutoLocate is whether the background scan reads the locations of a
+// user's photos (on unless turned off). Uploads and scans started by hand read
+// them either way.
+const SettingAutoLocate = "media.auto_locate"
+
 // ErrLocateRecord is returned when a scan result could not be saved, as
 // opposed to a photo that could not be read.
 var ErrLocateRecord = errors.New("saving photo location failed")
@@ -104,6 +109,11 @@ func (s *Store) UnlocatedMedia(owner string, now time.Time, limit int) ([]*Media
 				(l.media IS NULL AND m.created < ?) OR (l.status = '`+mediaLocateError+`' AND l.retry_at <= ?))
 			ORDER BY l.media IS NOT NULL, m.created DESC LIMIT ?
 		)`, owner, now.Add(-locateGrace).UTC().Format(timeLayout), now.UTC().Format(timeLayout), limit)
+}
+
+// AutoLocate reports whether the background scan covers owner's photos.
+func (s *Store) AutoLocate(owner string) (bool, error) {
+	return s.enabledSetting(owner, SettingAutoLocate)
 }
 
 // LocateMedia reads where a photo was taken from its stored original and

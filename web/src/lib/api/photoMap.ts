@@ -30,7 +30,15 @@ export interface PhotoMapStatus {
   /** Not read yet. */
   pending: number;
   running: boolean;
+  /** 设置：后台扫描照片位置；带定位的照片计入打卡。 */
+  auto_scan: boolean;
+  checkins: boolean;
 }
+
+/** 状态中各开关对应的设置项。 */
+const SETTING_KEYS = { auto_scan: 'media.auto_locate', checkins: 'checkins.from_photos' } as const;
+
+export type PhotoLocationSetting = keyof typeof SETTING_KEYS;
 
 async function request<T>(path = '', init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api/v1/media/map${path}`, {
@@ -54,4 +62,20 @@ export function fetchPhotoMapStatus(): Promise<PhotoMapStatus> {
 /** Reads outstanding photos now, unreadable ones included. */
 export function scanPhotoLocations(): Promise<{ success: boolean }> {
   return request('/scan', { method: 'POST' });
+}
+
+/** 保存照片位置相关的开关设置。 */
+export async function savePhotoLocationSetting(
+  setting: PhotoLocationSetting,
+  value: boolean
+): Promise<void> {
+  const response = await fetch(`/api/v1/settings/${SETTING_KEYS[setting]}`, {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${pb.authStore.token}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ value })
+  });
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
 }

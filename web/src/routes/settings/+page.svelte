@@ -25,6 +25,9 @@
     buildVectorsIncremental,
     getVectorStats,
     DEFAULT_ANALYSIS_SYSTEM_PROMPT,
+    DEFAULT_AI_REQUEST_TIMEOUT_SECONDS,
+    MIN_AI_REQUEST_TIMEOUT_SECONDS,
+    MAX_AI_REQUEST_TIMEOUT_SECONDS,
     type AISettings,
     type ModelInfo,
     type BuildVectorsResult,
@@ -61,6 +64,7 @@
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import MoodIcon from '#lib/components/ui/MoodIcon.svelte';
   import HolidaySettings from '#lib/components/holidays/HolidaySettings.svelte';
+  import PhotoLocationSettings from '#lib/components/settings/PhotoLocationSettings.svelte';
   import { confirmDialog } from '#lib/components/ui/confirm-store.svelte.js';
 
   type SettingsTab =
@@ -202,6 +206,7 @@
     base_url: '',
     chat_model: '',
     embedding_model: '',
+    request_timeout_seconds: DEFAULT_AI_REQUEST_TIMEOUT_SECONDS,
     analysis_system_prompt: '',
     analysis_user_prefix: '',
     enabled: false,
@@ -661,6 +666,17 @@
     aiError = '';
     aiSuccess = '';
 
+    const timeoutSeconds = Number(aiSettings.request_timeout_seconds);
+    if (
+      !Number.isInteger(timeoutSeconds) ||
+      timeoutSeconds < MIN_AI_REQUEST_TIMEOUT_SECONDS ||
+      timeoutSeconds > MAX_AI_REQUEST_TIMEOUT_SECONDS
+    ) {
+      aiError = `AI 回复等待时间必须为 ${MIN_AI_REQUEST_TIMEOUT_SECONDS} 至 ${MAX_AI_REQUEST_TIMEOUT_SECONDS} 秒之间的整数`;
+      return;
+    }
+    aiSettings.request_timeout_seconds = timeoutSeconds;
+
     // Validate: if enabling, all fields must be filled
     if (aiSettings.enabled) {
       if (
@@ -740,6 +756,7 @@
     aiSettings.base_url !== originalAISettings.base_url ||
     aiSettings.chat_model !== originalAISettings.chat_model ||
     aiSettings.embedding_model !== originalAISettings.embedding_model ||
+    Number(aiSettings.request_timeout_seconds) !== originalAISettings.request_timeout_seconds ||
     (aiSettings.analysis_system_prompt ?? '') !==
       (originalAISettings.analysis_system_prompt ?? '') ||
     (aiSettings.analysis_user_prefix ?? '') !== (originalAISettings.analysis_user_prefix ?? '') ||
@@ -2485,6 +2502,55 @@
                   </p>
                 </div>
 
+                <!-- AI 回复等待时间 -->
+                <div class="border-b border-border/50 py-4">
+                  <label for="ai-request-timeout" class="mb-2 block font-medium text-foreground">
+                    AI 回复等待时间
+                  </label>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <div class="flex items-center gap-2">
+                      <input
+                        id="ai-request-timeout"
+                        type="number"
+                        bind:value={aiSettings.request_timeout_seconds}
+                        min={MIN_AI_REQUEST_TIMEOUT_SECONDS}
+                        max={MAX_AI_REQUEST_TIMEOUT_SECONDS}
+                        step="10"
+                        placeholder={String(DEFAULT_AI_REQUEST_TIMEOUT_SECONDS)}
+                        class="w-32 rounded-lg bg-muted px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus:ring-2 focus:ring-primary focus:outline-none"
+                      />
+                      <span class="text-sm text-muted-foreground">秒</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      {#each [{ seconds: 60, label: '1 分钟' }, { seconds: 300, label: '5 分钟' }, { seconds: 900, label: '15 分钟' }, { seconds: 1800, label: '30 分钟' }, { seconds: 3600, label: '60 分钟' }] as preset (preset.seconds)}
+                        <button
+                          type="button"
+                          onclick={() =>
+                            (aiSettings = {
+                              ...aiSettings,
+                              request_timeout_seconds: preset.seconds
+                            })}
+                          class="rounded-lg border px-2.5 py-1 text-xs transition-colors {Number(
+                            aiSettings.request_timeout_seconds
+                          ) === preset.seconds
+                            ? 'border-primary bg-primary/10 font-medium text-primary'
+                            : 'border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground'}"
+                        >
+                          {preset.label}
+                        </button>
+                      {/each}
+                    </div>
+                  </div>
+                  <p class="mt-2 text-xs text-muted-foreground">
+                    默认 {DEFAULT_AI_REQUEST_TIMEOUT_SECONDS} 秒，范围 {MIN_AI_REQUEST_TIMEOUT_SECONDS}–{MAX_AI_REQUEST_TIMEOUT_SECONDS}
+                    秒。
+                  </p>
+                  <p class="mt-1 text-xs text-muted-foreground">
+                    等待 AI 回复的最大时长，超时后将中止请求。使用 Ollama
+                    等本地较慢模型时可适当调大。
+                  </p>
+                </div>
+
                 <!-- Enable AI Toggle -->
                 <div class="border-b border-border/50 py-4">
                   <div class="flex items-center justify-between gap-4">
@@ -3578,6 +3644,8 @@
                   {/if}
                 </div>
               </div>
+
+              <PhotoLocationSettings />
             {/if}
 
             {#if activeTab === 'data-management'}

@@ -15,6 +15,9 @@ import (
 type mediaMapStatus struct {
 	store.LocationStats
 	Running bool `json:"running"`
+	// AutoScan 与 Checkins 对应用户设置：后台是否扫描照片位置、带定位照片是否算打卡。
+	AutoScan bool `json:"auto_scan"`
+	Checkins bool `json:"checkins"`
 }
 
 // RegisterMediaMapRoutes serves the photo map: the caller's photos that know
@@ -27,7 +30,15 @@ func RegisterMediaMapRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Mi
 		// never as finished with outdated counts.
 		running := locator.Running(userID)
 		stats, err := s.LocationStats(userID)
-		return mediaMapStatus{LocationStats: stats, Running: running}, err
+		if err != nil {
+			return mediaMapStatus{}, err
+		}
+		autoScan, err := s.AutoLocate(userID)
+		if err != nil {
+			return mediaMapStatus{}, err
+		}
+		checkins, err := s.PhotoCheckins(userID)
+		return mediaMapStatus{LocationStats: stats, Running: running, AutoScan: autoScan, Checkins: checkins}, err
 	}
 
 	// All points at once, each a few dozen bytes: the page filters by time

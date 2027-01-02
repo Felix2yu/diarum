@@ -1,10 +1,30 @@
 package config
 
+import (
+	"errors"
+	"math"
+
+	"github.com/songtianlun/diarum/internal/store"
+)
+
+// AI 请求超时范围（秒）。
+const (
+	DefaultAIRequestTimeoutSeconds = 300
+	MinAIRequestTimeoutSeconds     = 30
+	MaxAIRequestTimeoutSeconds     = 3600
+)
+
+// ErrInvalidValue is returned when a value is outside the range allowed by the registry.
+var ErrInvalidValue = errors.New("invalid configuration value")
+
 // ConfigMeta defines metadata for a configuration item
 type ConfigMeta struct {
 	Type      string // "string", "bool", "int", "float", "json"
 	Default   any
 	Encrypted bool
+	// Min 和 Max 在 Max 非零时约束 "int" 取值范围。
+	Min int
+	Max int
 }
 
 // ConfigRegistry defines all available configuration items
@@ -19,19 +39,26 @@ var ConfigRegistry = map[string]ConfigMeta{
 	"memos.base_url":      {Type: "string", Default: "", Encrypted: false},
 
 	// AI settings (unified API key and base URL)
-	"ai.enabled":                {Type: "bool", Default: false, Encrypted: false},
-	"ai.api_key":                {Type: "string", Default: "", Encrypted: true},
-	"ai.base_url":               {Type: "string", Default: "", Encrypted: false},
-	"ai.chat_model":             {Type: "string", Default: "", Encrypted: false},
-	"ai.embedding_model":        {Type: "string", Default: "", Encrypted: false},
-	"ai.vectors_built_at":       {Type: "string", Default: "", Encrypted: false},
-	"ai.analysis_system_prompt": {Type: "string", Default: "", Encrypted: false},
-	"ai.analysis_user_prefix":   {Type: "string", Default: "", Encrypted: false},
-	"ai.speech.provider":        {Type: "string", Default: "none", Encrypted: false},
-	"ai.speech.base_url":        {Type: "string", Default: "", Encrypted: false},
-	"ai.speech.api_key":         {Type: "string", Default: "", Encrypted: true},
-	"ai.speech.model":           {Type: "string", Default: "whisper-1", Encrypted: false},
-	"ai.speech.language":        {Type: "string", Default: "zh", Encrypted: false},
+	"ai.enabled":                 {Type: "bool", Default: false, Encrypted: false},
+	"ai.api_key":                 {Type: "string", Default: "", Encrypted: true},
+	"ai.base_url":                {Type: "string", Default: "", Encrypted: false},
+	"ai.chat_model":              {Type: "string", Default: "", Encrypted: false},
+	"ai.embedding_model":         {Type: "string", Default: "", Encrypted: false},
+	"ai.request_timeout_seconds": {Type: "int", Default: DefaultAIRequestTimeoutSeconds, Encrypted: false, Min: MinAIRequestTimeoutSeconds, Max: MaxAIRequestTimeoutSeconds},
+	"ai.vectors_built_at":        {Type: "string", Default: "", Encrypted: false},
+	"ai.analysis_system_prompt":  {Type: "string", Default: "", Encrypted: false},
+	"ai.analysis_user_prefix":    {Type: "string", Default: "", Encrypted: false},
+	"ai.speech.provider":         {Type: "string", Default: "none", Encrypted: false},
+	"ai.speech.base_url":         {Type: "string", Default: "", Encrypted: false},
+	"ai.speech.api_key":          {Type: "string", Default: "", Encrypted: true},
+	"ai.speech.model":            {Type: "string", Default: "whisper-1", Encrypted: false},
+	"ai.speech.language":         {Type: "string", Default: "zh", Encrypted: false},
+
+	// 照片位置与照片打卡
+	// 后台读取已存照片的拍摄位置。
+	store.SettingAutoLocate: {Type: "bool", Default: true, Encrypted: false},
+	// 带定位的照片自动计入打卡。
+	store.SettingPhotoCheckins: {Type: "bool", Default: true, Encrypted: false},
 
 	// Chevereto image hosting settings
 	"chevereto.enabled":  {Type: "bool", Default: false, Encrypted: false},
@@ -98,6 +125,27 @@ func IsEncrypted(key string) bool {
 func GetDefault(key string) any {
 	if meta, ok := ConfigRegistry[key]; ok {
 		return meta.Default
+	}
+	return nil
+}
+
+// ValidateValue checks a value against the bounds declared in the registry.
+func ValidateValue(key string, value any) error {
+	meta, ok := ConfigRegistry[key]
+	if !ok || meta.Type != "int" || meta.Max == 0 {
+		return nil
+	}
+	var number float64
+	switch v := value.(type) {
+	case float64:
+		number = v
+	case int:
+		number = float64(v)
+	default:
+		return ErrInvalidValue
+	}
+	if number != math.Trunc(number) || number < float64(meta.Min) || number > float64(meta.Max) {
+		return ErrInvalidValue
 	}
 	return nil
 }

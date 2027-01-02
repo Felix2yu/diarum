@@ -27,6 +27,10 @@ type Checkin struct {
 	Updated string `json:"updated"`
 }
 
+// SettingPhotoCheckins is whether located photos count as check-ins (on unless
+// turned off). As nothing is stored for them, it works for old photos as well.
+const SettingPhotoCheckins = "checkins.from_photos"
+
 // 打卡点来源。
 const (
 	CheckinManual = "manual"
@@ -96,15 +100,27 @@ func (s *Store) ListCheckins(owner, start, end string) ([]*Checkin, error) {
 	return checkins, rows.Err()
 }
 
+// PhotoCheckins 报告 owner 带定位的照片是否计入打卡。
+func (s *Store) PhotoCheckins(owner string) (bool, error) {
+	return s.enabledSetting(owner, SettingPhotoCheckins)
+}
+
 // ListCheckinPoints 返回 owner 从 start 到 end 的打卡点（含带定位的照片），最新在前。
+// 用户关闭照片打卡后不再返回照片。
 func (s *Store) ListCheckinPoints(owner, start, end string) ([]CheckinPoint, error) {
 	manual, err := s.ListCheckins(owner, start, end)
 	if err != nil {
 		return nil, err
 	}
-	photos, err := s.MediaPoints(owner)
+	withPhotos, err := s.PhotoCheckins(owner)
 	if err != nil {
 		return nil, err
+	}
+	var photos []MediaPoint
+	if withPhotos {
+		if photos, err = s.MediaPoints(owner); err != nil {
+			return nil, err
+		}
 	}
 	points := make([]CheckinPoint, 0, len(manual)+len(photos))
 	for _, c := range manual {

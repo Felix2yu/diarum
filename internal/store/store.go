@@ -2420,6 +2420,15 @@ func (s *Store) GetSetting(userID, key string) (any, error) {
 	return value, nil
 }
 
+// enabledSetting 读取默认开启的开关：未设置或被关闭时才为 false。
+func (s *Store) enabledSetting(userID, key string) (bool, error) {
+	value, err := s.GetSetting(userID, key)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return false, err
+	}
+	return value != false, nil
+}
+
 func (s *Store) SetSetting(userID, key string, value any, encrypted bool) error {
 	id, err := GenerateID()
 	if err != nil {

@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/labstack/echo/v5"
@@ -39,6 +40,64 @@ type modelInfo struct {
 type modelsResponse struct {
 	Object string      `json:"object"`
 	Data   []modelInfo `json:"data"`
+}
+
+type activeChatStream struct {
+	id     uint64
+	userID string
+	cancel context.CancelFunc
+}
+
+type chatStreamManager struct {
+	mu      sync.Mutex
+	nextID  uint64
+	streams map[string]activeChatStream
+}
+
+func newChatStreamManager() *chatStreamManager {
+	return &chatStreamManager{
+		streams: make(map[string]activeChatStream),
+	}
+}
+
+func (m *chatStreamManager) register(userID, conversationID string, cancel context.CancelFunc) uint64 {
+	m.mu.Lock()
+	prev, hadPrev := m.streams[conversationID]
+	m.nextID++
+	id := m.nextID
+	m.streams[conversationID] = activeChatStream{
+		id:     id,
+		userID: userID,
+		cancel: cancel,
+	}
+	m.mu.Unlock()
+	if hadPrev && prev.cancel != nil {
+		prev.cancel()
+	}
+	return id
+}
+
+func (m *chatStreamManager) unregister(conversationID string, streamID uint64) {
+	m.mu.Lock()
+	if cur, ok := m.streams[conversationID]; ok && cur.id == streamID {
+		delete(m.streams, conversationID)
+	}
+	m.mu.Unlock()
+}
+
+func (m *chatStreamManager) stop(userID, conversationID string) bool {
+	m.mu.Lock()
+	cur, ok := m.streams[conversationID]
+	if !ok || cur.userID != userID {
+		m.mu.Unlock()
+		return false
+	}
+	delete(m.streams, conversationID)
+	m.mu.Unlock()
+	if cur.cancel != nil {
+		cur.cancel()
+	}
+	return true
 }
 
 // periodKeyRange derives the date range and Chinese label for a period key.
@@ -83,6 +142,7 @@ func periodKeyRange(period, key string) (startDate, endDate, label string, err e
 func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.MiddlewareFunc, embeddingService *embedding.EmbeddingService) {
 	configService := config.NewConfigService(s)
 	chatService := chat.NewChatService(s, embeddingService)
+	streamManager := newChatStreamManager()
 	group := e.Group("/api/v1/ai", authMiddleware)
 
 	group.GET("/settings", func(c *echo.Context) error {
@@ -99,40 +159,51 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		speechAPIKey, _ := configService.GetString(userID, "ai.speech.api_key")
 		speechModel, _ := configService.GetString(userID, "ai.speech.model")
 		speechLanguage, _ := configService.GetString(userID, "ai.speech.language")
+		requestTimeoutSeconds := configService.GetAIRequestTimeoutSeconds(userID)
 		return c.JSON(http.StatusOK, map[string]any{
-			"api_key":                maskSecret(apiKey),
-			"base_url":               baseURL,
-			"chat_model":             chatModel,
-			"embedding_model":        embeddingModel,
-			"analysis_system_prompt": analysisSystemPrompt,
-			"analysis_user_prefix":   analysisUserPrefix,
-			"enabled":                enabled,
-			"speech_provider":        speechProvider,
-			"speech_base_url":        speechBaseURL,
-			"speech_api_key":         maskSecret(speechAPIKey),
-			"speech_model":           speechModel,
-			"speech_language":        speechLanguage,
+			"api_key":                 maskSecret(apiKey),
+			"base_url":                baseURL,
+			"chat_model":              chatModel,
+			"embedding_model":         embeddingModel,
+			"analysis_system_prompt":  analysisSystemPrompt,
+			"analysis_user_prefix":    analysisUserPrefix,
+			"request_timeout_seconds": requestTimeoutSeconds,
+			"enabled":                 enabled,
+			"speech_provider":         speechProvider,
+			"speech_base_url":         speechBaseURL,
+			"speech_api_key":          maskSecret(speechAPIKey),
+			"speech_model":            speechModel,
+			"speech_language":         speechLanguage,
 		})
 	})
 
 	group.PUT("/settings", func(c *echo.Context) error {
 		userID := auth.CurrentUser(c).ID
 		var body struct {
-			APIKey               string `json:"api_key"`
-			BaseURL              string `json:"base_url"`
-			ChatModel            string `json:"chat_model"`
-			EmbeddingModel       string `json:"embedding_model"`
-			AnalysisSystemPrompt string `json:"analysis_system_prompt"`
-			AnalysisUserPrefix   string `json:"analysis_user_prefix"`
-			Enabled              bool   `json:"enabled"`
-			SpeechProvider       string `json:"speech_provider"`
-			SpeechBaseURL        string `json:"speech_base_url"`
-			SpeechAPIKey         string `json:"speech_api_key"`
-			SpeechModel          string `json:"speech_model"`
-			SpeechLanguage       string `json:"speech_language"`
+			APIKey                string `json:"api_key"`
+			BaseURL               string `json:"base_url"`
+			ChatModel             string `json:"chat_model"`
+			EmbeddingModel        string `json:"embedding_model"`
+			AnalysisSystemPrompt  string `json:"analysis_system_prompt"`
+			AnalysisUserPrefix    string `json:"analysis_user_prefix"`
+			RequestTimeoutSeconds *int   `json:"request_timeout_seconds"`
+			Enabled               bool   `json:"enabled"`
+			SpeechProvider        string `json:"speech_provider"`
+			SpeechBaseURL         string `json:"speech_base_url"`
+			SpeechAPIKey          string `json:"speech_api_key"`
+			SpeechModel           string `json:"speech_model"`
+			SpeechLanguage        string `json:"speech_language"`
 		}
 		if err := c.Bind(&body); err != nil {
 			return badRequest("Invalid request body", err)
+		}
+		requestTimeoutSeconds := configService.GetAIRequestTimeoutSeconds(userID)
+		if body.RequestTimeoutSeconds != nil {
+			normalized, err := config.NormalizeAIRequestTimeoutSeconds(*body.RequestTimeoutSeconds)
+			if err != nil {
+				return badRequest(err.Error(), nil)
+			}
+			requestTimeoutSeconds = normalized
 		}
 		// 密钥字段为空或掩码值时保留原值，避免前端提交掩码/空串覆盖真实密钥
 		apiKey := body.APIKey
@@ -147,18 +218,19 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 			return badRequest("All AI settings must be configured before enabling AI features", nil)
 		}
 		settings := map[string]any{
-			"ai.api_key":                apiKey,
-			"ai.base_url":               body.BaseURL,
-			"ai.chat_model":             body.ChatModel,
-			"ai.embedding_model":        body.EmbeddingModel,
-			"ai.analysis_system_prompt": body.AnalysisSystemPrompt,
-			"ai.analysis_user_prefix":   body.AnalysisUserPrefix,
-			"ai.enabled":                body.Enabled,
-			"ai.speech.provider":        body.SpeechProvider,
-			"ai.speech.base_url":        body.SpeechBaseURL,
-			"ai.speech.api_key":         speechAPIKey,
-			"ai.speech.model":           body.SpeechModel,
-			"ai.speech.language":        body.SpeechLanguage,
+			"ai.api_key":                 apiKey,
+			"ai.base_url":                body.BaseURL,
+			"ai.chat_model":              body.ChatModel,
+			"ai.embedding_model":         body.EmbeddingModel,
+			"ai.analysis_system_prompt":  body.AnalysisSystemPrompt,
+			"ai.analysis_user_prefix":    body.AnalysisUserPrefix,
+			"ai.request_timeout_seconds": requestTimeoutSeconds,
+			"ai.enabled":                 body.Enabled,
+			"ai.speech.provider":         body.SpeechProvider,
+			"ai.speech.base_url":         body.SpeechBaseURL,
+			"ai.speech.api_key":          speechAPIKey,
+			"ai.speech.model":            body.SpeechModel,
+			"ai.speech.language":         body.SpeechLanguage,
 		}
 		if err := configService.SetBatch(userID, settings); err != nil {
 			return badRequest("Failed to save AI settings", err)
@@ -182,7 +254,9 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		if body.APIKey == "" || body.BaseURL == "" {
 			return badRequest("API key and base URL are required", nil)
 		}
-		models, err := fetchModels(body.BaseURL, body.APIKey)
+		ctx, cancel := context.WithTimeout(c.Request().Context(), configService.GetAIRequestTimeout(userID))
+		defer cancel()
+		models, err := fetchModelsWithContext(ctx, body.BaseURL, body.APIKey)
 		if err != nil {
 			logger.Error("[POST /api/v1/ai/models] error fetching models: %v", err)
 			return badRequest("Failed to fetch models", err)
@@ -272,7 +346,11 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		if embeddingService == nil {
 			return badRequest("Embedding service not initialized", nil)
 		}
-		ctx, cancel := context.WithTimeout(c.Request().Context(), 10*time.Minute)
+		timeout := 10 * time.Minute
+		if userTimeout := configService.GetAIRequestTimeout(userID); userTimeout > timeout {
+			timeout = userTimeout
+		}
+		ctx, cancel := context.WithTimeout(c.Request().Context(), timeout)
 		defer cancel()
 		result, err := embeddingService.BuildAllVectors(ctx, userID)
 		if err != nil {
@@ -285,7 +363,11 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		if embeddingService == nil {
 			return badRequest("Embedding service not initialized", nil)
 		}
-		ctx, cancel := context.WithTimeout(c.Request().Context(), 10*time.Minute)
+		timeout := 10 * time.Minute
+		if userTimeout := configService.GetAIRequestTimeout(userID); userTimeout > timeout {
+			timeout = userTimeout
+		}
+		ctx, cancel := context.WithTimeout(c.Request().Context(), timeout)
 		defer cancel()
 		result, err := embeddingService.BuildIncrementalVectors(ctx, userID)
 		if err != nil {
@@ -373,6 +455,16 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		return c.JSON(http.StatusOK, map[string]any{"id": conv.ID, "title": conv.Title, "updated": conv.Updated})
 	})
 
+	group.POST("/conversations/:id/stop", func(c *echo.Context) error {
+		userID := auth.CurrentUser(c).ID
+		convID := c.Param("id")
+		if _, err := s.GetConversation(convID, userID); err != nil {
+			return notFound("Conversation not found")
+		}
+		stopped := streamManager.stop(userID, convID)
+		return c.JSON(http.StatusOK, map[string]any{"stopped": stopped})
+	})
+
 	group.POST("/chat", func(c *echo.Context) error {
 		userID := auth.CurrentUser(c).ID
 		var body struct {
@@ -392,19 +484,28 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 		messageCount, _ := chatService.GetConversationMessageCount(body.ConversationID)
 		isFirstMessage := messageCount == 0
 		currentTitle := conv.Title
+		var userMessageID string
 		userMsg, err := chatService.SaveMessage(userID, body.ConversationID, "user", body.Content, nil)
 		if err != nil {
 			logger.Error("[POST /api/v1/ai/chat] failed to save user message: %v", err)
 		} else {
+			userMessageID = userMsg.ID
 			logger.Info("[POST /api/v1/ai/chat] saved user message: %s", userMsg.ID)
 		}
 
 		c.Response().Header().Set("Content-Type", "text/event-stream")
 		c.Response().Header().Set("Cache-Control", "no-cache")
 		c.Response().Header().Set("Connection", "keep-alive")
+		c.Response().Header().Set("X-Accel-Buffering", "no")
 		c.Response().WriteHeader(http.StatusOK)
 		writer := &sseWriter{w: c.Response()}
-		ctx, cancel := context.WithTimeout(c.Request().Context(), 5*time.Minute)
+		requestTimeout := configService.GetAIRequestTimeout(userID)
+		streamCtx, stopStream := context.WithCancel(c.Request().Context())
+		defer stopStream()
+		streamID := streamManager.register(userID, body.ConversationID, stopStream)
+		defer streamManager.unregister(body.ConversationID, streamID)
+
+		ctx, cancel := context.WithTimeout(streamCtx, requestTimeout)
 		defer cancel()
 
 		var newTitle string
@@ -413,28 +514,77 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 			if err == nil {
 				newTitle = title
 				if err := chatService.UpdateConversationTitle(body.ConversationID, title); err == nil {
-					titleData, _ := json.Marshal(map[string]any{"title": newTitle})
+					titleData, _ := json.Marshal(map[string]any{"type": "title", "title": newTitle})
 					_, _ = writer.Write([]byte("data: " + string(titleData) + "\n\n"))
 					writer.Flush()
 				}
 			}
 		}
 
-		fullResponse, referencedDiaries, err := chatService.StreamChat(ctx, userID, body.ConversationID, body.Content, writer)
+		var references []chat.DiaryReference
+		fullResponse, referencedDiaries, err := chatService.StreamChatWithOptions(ctx, userID, body.ConversationID, body.Content, writer, chat.ChatOptions{
+			ExcludeMessageID: userMessageID,
+			ReferencesOut:    &references,
+		})
 		if err != nil {
+			if errors.Is(ctx.Err(), context.DeadlineExceeded) || errors.Is(err, context.DeadlineExceeded) {
+				timeoutMsg := fmt.Sprintf("AI request timed out after %d seconds. You can adjust the AI wait time in Settings.", int(requestTimeout.Seconds()))
+				logger.Error("[POST /api/v1/ai/chat] stream chat timed out after %s: %v", requestTimeout, err)
+				errData, _ := json.Marshal(map[string]any{"type": "error", "error": timeoutMsg})
+				_, _ = writer.Write([]byte("data: " + string(errData) + "\n\n"))
+				writer.Flush()
+				return nil
+			}
+			// 通过 /stop 或客户端断开取消时，保存已经生成的部分回复。
+			if errors.Is(ctx.Err(), context.Canceled) || errors.Is(err, context.Canceled) {
+				var assistantMessageID string
+				if strings.TrimSpace(fullResponse) != "" {
+					if msg, saveErr := chatService.SaveMessage(userID, body.ConversationID, "assistant", fullResponse, referencedDiaries); saveErr != nil {
+						logger.Error("[POST /api/v1/ai/chat] failed to save partial assistant message: %v", saveErr)
+					} else {
+						assistantMessageID = msg.ID
+					}
+				}
+				if c.Request().Context().Err() == nil {
+					stoppedData, _ := json.Marshal(map[string]any{
+						"type":               "stopped",
+						"stopped":            true,
+						"done":               true,
+						"message_id":         assistantMessageID,
+						"user_message_id":    userMessageID,
+						"referenced_diaries": referencedDiaries,
+						"references":         references,
+						"title":              newTitle,
+					})
+					_, _ = writer.Write([]byte("data: " + string(stoppedData) + "\n\n"))
+					writer.Flush()
+				}
+				return nil
+			}
 			logger.Error("[POST /api/v1/ai/chat] stream chat error: %v", err)
-			errData, _ := json.Marshal(map[string]string{"error": "AI request failed"})
+			errData, _ := json.Marshal(map[string]any{"type": "error", "error": "AI request failed"})
 			_, _ = writer.Write([]byte("data: " + string(errData) + "\n\n"))
 			writer.Flush()
 			return nil
 		}
+
+		var assistantMessageID string
 		assistantMsg, err := chatService.SaveMessage(userID, body.ConversationID, "assistant", fullResponse, referencedDiaries)
 		if err != nil {
 			logger.Error("[POST /api/v1/ai/chat] failed to save assistant message: %v", err)
 		} else {
+			assistantMessageID = assistantMsg.ID
 			logger.Info("[POST /api/v1/ai/chat] saved assistant message: %s", assistantMsg.ID)
 		}
-		doneData, _ := json.Marshal(map[string]any{"done": true, "referenced_diaries": referencedDiaries, "title": newTitle})
+		doneData, _ := json.Marshal(map[string]any{
+			"type":               "done",
+			"done":               true,
+			"message_id":         assistantMessageID,
+			"user_message_id":    userMessageID,
+			"referenced_diaries": referencedDiaries,
+			"references":         references,
+			"title":              newTitle,
+		})
 		_, _ = writer.Write([]byte("data: " + string(doneData) + "\n\n"))
 		writer.Flush()
 		return nil
@@ -894,16 +1044,24 @@ func RegisterAIRoutes(e *echo.Echo, s *store.Store, authMiddleware echo.Middlewa
 }
 
 func fetchModels(baseURL, apiKey string) ([]modelInfo, error) {
+	return fetchModelsWithContext(context.Background(), baseURL, apiKey)
+}
+
+func fetchModelsWithContext(ctx context.Context, baseURL, apiKey string) ([]modelInfo, error) {
 	baseURL = strings.TrimSuffix(baseURL, "/")
 	baseURL = strings.TrimSuffix(baseURL, "/v1")
 	url := baseURL + "/v1/models"
-	req, err := http.NewRequest("GET", url, nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create request: %w", err)
 	}
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
-	resp, err := apiAIHTTPClient.Do(req)
+	client := &http.Client{}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		client.Timeout = time.Duration(config.DefaultAIRequestTimeoutSeconds) * time.Second
+	}
+	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request: %w", err)
 	}

@@ -92,7 +92,9 @@
             <span class={muted}>拍摄于 {formatTaken(location.taken)}</span>
           {/if}
           <a
-            href="{resolve('/map')}?photo={encodeURIComponent(item.id ?? '')}"
+            href="{resolve('/map')}?photo={encodeURIComponent(
+              item.id ?? ''
+            )}&at={location.lat},{location.lng}"
             class={dark
               ? 'text-white underline underline-offset-2 hover:text-white/80'
               : 'text-primary transition-colors hover:underline'}

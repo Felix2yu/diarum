@@ -19,9 +19,6 @@ import (
 // maxAPIResponseBytes 向量服务响应体读取上限。
 const maxAPIResponseBytes = 16 << 20
 
-// embeddingHTTPClient 复用连接池，避免每次向量请求新建 client。
-var embeddingHTTPClient = &http.Client{Timeout: 30 * time.Second}
-
 // EmbeddingService handles diary embedding operations
 type EmbeddingService struct {
 	store         *store.Store
@@ -103,8 +100,12 @@ func (s *EmbeddingService) createEmbeddingFunc(userID string) (chromem.Embedding
 	}
 	logger.Debug("[EmbeddingService] config: baseURL=%s, model=%s, apiKey=%s", baseURL, embeddingModel, maskedKey)
 
+	requestTimeout := s.configService.GetAIRequestTimeout(userID)
+
 	return func(ctx context.Context, text string) ([]float32, error) {
-		return s.generateEmbedding(ctx, baseURL, apiKey, embeddingModel, text)
+		callCtx, cancel := context.WithTimeout(ctx, requestTimeout)
+		defer cancel()
+		return s.generateEmbedding(callCtx, baseURL, apiKey, embeddingModel, text)
 	}, nil
 }
 
@@ -186,7 +187,10 @@ func (s *EmbeddingService) requestEmbedding(ctx context.Context, baseURL, apiKey
 	req.Header.Set("Authorization", "Bearer "+apiKey)
 	req.Header.Set("Content-Type", "application/json")
 
-	client := embeddingHTTPClient
+	client := &http.Client{}
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		client.Timeout = time.Duration(config.DefaultAIRequestTimeoutSeconds) * time.Second
+	}
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("failed to send request: %w", err)
